@@ -22,7 +22,7 @@ const preferencesSchema = new mongoose.Schema({
   timeZone: { type: String, default: "Asia/Kolkata" },
   reminderStartHour: { type: Number, default: 9, min: 0, max: 23 },
   reminderEndHour: { type: Number, default: 21, min: 1, max: 24 },
-  reminders: { type: { type: [reminderSchema], default: [] } }
+  reminders: { type: [reminderSchema], default: [] }
 }, { _id: false });
 
 const userSchema = new mongoose.Schema({
