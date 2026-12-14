@@ -1003,6 +1003,8 @@ export default function App() {
     catch(error){notify(error.message);}
   }
   async function logout(){
+    // Detach this device's push endpoint from the current account before ending its session.
+    if(pushEnabled){try{await disablePush();}catch{}}
     try{await apiRequest("/api/auth/logout",{method:"POST"});}catch{}
     syncReady.current=false;setLocalStorageKey(GUEST_DATA_KEY);setData(loadWorkspace(GUEST_DATA_KEY));setAuth({loading:false,serverAvailable:true,user:null});setPushEnabled(false);setSyncStatus("local");setAccountOpen(false);notify("Signed out. Account data remains separate; guest activity stays on this device.");
   }
