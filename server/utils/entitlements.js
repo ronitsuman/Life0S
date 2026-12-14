@@ -19,9 +19,10 @@ export function hasTrackingAccess(user, now = new Date()) {
 export function getPublicEntitlements(user, now = new Date()) {
   const premium = hasActivePremium(user, now);
   const trial = !premium && hasActiveTrial(user, now);
+  const expired = user?.plan === "premium" && user?.subscriptionStatus === "active" && user?.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt) <= now;
   return {
     plan: premium ? "premium" : "free",
-    subscriptionStatus: premium ? "active" : user?.subscriptionStatus || "none",
+    subscriptionStatus: premium ? "active" : expired ? "expired" : user?.subscriptionStatus || "none",
     subscriptionExpiresAt: user?.subscriptionExpiresAt || null,
     trialStartedAt: user?.trialStartedAt || null,
     trialEndsAt: user?.trialEndsAt || null,
