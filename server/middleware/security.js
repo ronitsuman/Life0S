@@ -48,3 +48,19 @@ export function requireTrackingAccess(req, res, next) {
   }
   return next();
 }
+
+export function requirePremium(req, res, next) {
+  const user = req.user;
+  const now = new Date();
+  const premium = user?.role === "admin" ||
+    (user?.plan === "premium" &&
+      user?.subscriptionStatus === "active" &&
+      (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > now));
+  if (!premium) {
+    return res.status(402).json({
+      error: "Premium is required for custom reminders.",
+      code: "PREMIUM_REQUIRED"
+    });
+  }
+  return next();
+}
