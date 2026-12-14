@@ -821,7 +821,7 @@ export default function App() {
   useEffect(()=>{
     const preferences=isApproved?account?.preferences||{}:localReminders;
     const enabled=isApproved?preferences.hourlyReminders!==false:localReminders.enabled;
-    if(!enabled||(isApproved&&pushEnabled))return;
+    if(!canTrack||isPremium||!enabled||(isApproved&&pushEnabled))return;
     const timeZone=isApproved?(preferences.timeZone||"Asia/Kolkata"):(Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata");
     const startHour=isApproved?(preferences.reminderStartHour??9):localReminders.startHour;
     const endHour=isApproved?(preferences.reminderEndHour??21):localReminders.endHour;
@@ -842,7 +842,50 @@ export default function App() {
       }
     };
     check();const interval=window.setInterval(check,20000);return()=>window.clearInterval(interval);
-  },[isApproved,account?.preferences,localReminders,pushEnabled]);
+  },[isApproved,account?.preferences,localReminders,pushEnabled,canTrack,isPremium]);
+
+  useEffect(()=>{
+    if(!isPremium||!canTrack)return;
+    const reminders=(account?.preferences?.reminders||[]).filter(reminder=>reminder.enabled&&reminder.channels?.popup);
+    if(!reminders.length)return;
+    const timeZone=account?.preferences?.timeZone||"Asia/Kolkata";
+    const check=()=>{
+      if(document.visibilityState!=="visible")return;
+      let values;
+      try{
+        const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",weekday:"short",hourCycle:"h23"}).formatToParts(new Date());
+        values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+      }catch{return;}
+      const weekdayMap={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+      const now=Number(values.hour)*60+Number(values.minute);
+      for(const reminder of reminders){
+        const start=Number(reminder.startTime?.slice(0,2))*60+Number(reminder.startTime?.slice(3,5));
+        const end=Number(reminder.endTime?.slice(0,2))*60+Number(reminder.endTime?.slice(3,5));
+        const interval=Math.max(5,Number(reminder.intervalMinutes)||60);
+        if(!reminder.daysOfWeek?.includes(weekdayMap[values.weekday])||now<start||now>=end||(now-start)%interval!==0)continue;
+        const key=LOCAL_REMINDERS_KEY+":popup:"+reminder.id;
+        const stamp=values.year+"-"+values.month+"-"+values.day+"-"+String(values.hour).padStart(2,"0")+String(values.minute).padStart(2,"0");
+        try{if(localStorage.getItem(key)===stamp)continue;localStorage.setItem(key,stamp);}catch{}
+        setActiveReminder(reminder);
+        break;
+      }
+    };
+    check();const interval=window.setInterval(check,15000);return()=>window.clearInterval(interval);
+  },[isPremium,canTrack,account?.preferences]);
+
+  useEffect(()=>{
+    if(auth.loading)return;
+    const params=new URLSearchParams(window.location.search);
+    const reminderId=params.get("reminder");
+    if(!reminderId)return;
+    const found=(account?.preferences?.reminders||[]).find(reminder=>reminder.id===reminderId);
+    setActiveReminder(found||{
+      id:reminderId,title:"LifeOS · Hourly reset",
+      message:"Ek minute pause lo. Breathe karo, hydrate karo, aur apna next meaningful step choose karo.",
+      contentType:"text",channels:{popup:true}
+    });
+    window.history.replaceState({},document.title,window.location.pathname);
+  },[auth.loading,account?.preferences]);
 
   useEffect(()=>{
     if(account?.status!=="pending"||!auth.serverAvailable)return;
