@@ -1,88 +1,17 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f6f2">
-  <meta name="description" content="LifeOS — a calm space for your goals, daily actions and notes.">
-  <title>LifeOS — Make today count</title>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css">
-</head>
-<body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#home" aria-label="LifeOS home">
-        <span class="brand-mark">L</span>
-        <span><strong>LifeOS</strong><small>YOUR PERSONAL SPACE</small></span>
-      </a>
-      <div class="sidebar-label">WORKSPACE</div>
-      <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-item active" data-view="home"><span>⌂</span> Overview</button>
-        <button class="nav-item" data-view="goals"><span>◎</span> My goals</button>
-        <button class="nav-item" data-view="habits"><span>◷</span> Daily actions</button>
-        <button class="nav-item" data-view="notes"><span>▤</span> Notes</button>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="quote-card">
-          <span class="quote-mark">“</span>
-          <p>Small steps, taken daily, create a different life.</p>
-          <small>ONE DAY AT A TIME</small>
-        </div>
-        <button class="nav-item" data-view="settings"><span>⚙</span> Settings & backup</button>
-        <div class="profile-mini"><div class="avatar">R</div><div><strong>Your space</strong><small>Personal workspace</small></div></div>
-      </div>
-    </aside>
-
-    <main class="main-area">
-      <header class="topbar">
-        <div class="mobile-brand"><span class="brand-mark">L</span><strong>LifeOS</strong></div>
-        <div class="breadcrumb"><span>Workspace</span><b>/</b><strong id="breadcrumb-current">Overview</strong></div>
-        <div class="top-actions">
-          <span class="today-label" id="top-date"></span>
-          <button class="icon-button" id="theme-toggle" title="Change theme" aria-label="Change theme">◐</button>
-          <button class="avatar top-avatar" data-view="settings" aria-label="Open settings">R</button>
-        </div>
-      </header>
-      <div id="view-container" class="view-container" aria-live="polite"></div>
-      <nav class="mobile-nav" aria-label="Mobile navigation">
-        <button class="mobile-nav-item active" data-view="home"><span>⌂</span><small>Home</small></button>
-        <button class="mobile-nav-item" data-view="goals"><span>◎</span><small>Goals</small></button>
-        <button class="mobile-nav-item" data-view="habits"><span>◷</span><small>Today</small></button>
-        <button class="mobile-nav-item" data-view="notes"><span>▤</span><small>Notes</small></button>
-        <button class="mobile-nav-item" data-view="settings"><span>⚙</span><small>More</small></button>
-      </nav>
-    </main>
-  </div>
-
-  <dialog id="goal-dialog" class="modal">
-    <form id="goal-form" method="dialog">
-      <div class="modal-head"><div><span class="eyebrow">MAKE IT REAL</span><h2 id="goal-dialog-title">Add a goal</h2></div><button type="button" class="icon-button" data-close="goal-dialog" aria-label="Close">×</button></div>
-      <input type="hidden" id="goal-id">
-      <label>Goal name<input id="goal-title" required maxlength="90" placeholder="e.g. Become a stronger frontend developer"></label>
-      <div class="form-grid">
-        <label>Area<select id="goal-area"><option>Career</option><option>Health</option><option>Business</option><option>Finance</option><option>Learning</option><option>Personal</option></select></label>
-        <label>Priority<select id="goal-priority"><option value="High">High</option><option value="Medium" selected>Medium</option><option value="Low">Low</option></select></label>
-      </div>
-      <label>Target date<input id="goal-date" type="date"></label>
-      <label>Why does this matter?<textarea id="goal-note" rows="3" maxlength="500" placeholder="Write the reason that will keep you going..."></textarea></label>
-      <div class="modal-actions"><button type="button" class="button button-ghost" data-close="goal-dialog">Cancel</button><button class="button button-primary" type="submit">Save goal</button></div>
-    </form>
-  </dialog>
-
-  <dialog id="note-dialog" class="modal">
-    <form id="note-form" method="dialog">
-      <div class="modal-head"><div><span class="eyebrow">CAPTURE THE THOUGHT</span><h2>Add a note</h2></div><button type="button" class="icon-button" data-close="note-dialog" aria-label="Close">×</button></div>
-      <label>Title<input id="note-title" required maxlength="90" placeholder="A thought to remember"></label>
-      <label>Your note<textarea id="note-body" rows="6" required maxlength="5000" placeholder="Write freely..."></textarea></label>
-      <div class="modal-actions"><button type="button" class="button button-ghost" data-close="note-dialog">Cancel</button><button class="button button-primary" type="submit">Save note</button></div>
-    </form>
-  </dialog>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <input id="import-file" type="file" accept="application/json,.json" hidden>
-  <script src="./app.js" defer></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f7f4" />
+    <meta name="description" content="LifeOS — a calm, personal space for your goals, daily actions and notes." />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icon.svg" />
+    <title>LifeOS — Make today count</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
