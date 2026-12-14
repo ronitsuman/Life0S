@@ -1,4 +1,4 @@
-const CACHE_NAME = "lifeos-app-shell-v4";
+const CACHE_NAME = "lifeos-app-shell-v5";
 const BASE_PATH = new URL("./", self.registration.scope).pathname;
 const APP_SHELL = [BASE_PATH, BASE_PATH + "manifest.webmanifest", BASE_PATH + "icon.svg"];
 
@@ -57,13 +57,21 @@ self.addEventListener("push", event => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch {}
   const title = payload.title || "LifeOS · Hourly reset";
+  const mediaUrl = typeof payload.mediaUrl === "string" && payload.mediaUrl.startsWith("https://")
+    ? payload.mediaUrl
+    : "";
   const options = {
     body: payload.body || "Pause for a moment and choose your next meaningful step.",
     icon: new URL("icon.svg", self.registration.scope).toString(),
     badge: new URL("icon.svg", self.registration.scope).toString(),
-    tag: "lifeos-hourly-reset",
+    ...(payload.contentType === "image" && mediaUrl ? { image: mediaUrl } : {}),
+    tag: "lifeos-reminder-" + (payload.reminderId || "default"),
     renotify: true,
-    data: { url: payload.url || "/" }
+    data: {
+      url: payload.url || "/",
+      contentType: payload.contentType || "text",
+      mediaUrl
+    }
   };
   // Safari requires each received push event to produce a visible notification.
   event.waitUntil(self.registration.showNotification(title, options));
