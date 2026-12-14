@@ -1,0 +1,30 @@
+import {Router} from "express";
+import mongoose from "mongoose";
+import User from "../models/User.js";
+import {requireAuth,requireApproved,requireAdmin} from "../middleware/security.js";
+import {publicUser} from "./auth.js";
+const router=Router();
+router.use(requireAuth,requireApproved,requireAdmin);
+router.get("/requests",async(req,res,next)=>{
+ try{const requests=await User.find({status:"pending",role:"user"}).sort({requestedAt:1}).limit(100);return res.json({requests:requests.map(publicUser)});}
+ catch(error){return next(error);}
+});
+router.get("/accounts",async(req,res,next)=>{
+ try{
+  const status=["pending","approved","rejected"].includes(req.query.status)?req.query.status:"approved";
+  const accounts=await User.find({status,role:"user"}).sort({updatedAt:-1}).limit(100);
+  return res.json({accounts:accounts.map(publicUser)});
+ }catch(error){return next(error);}
+});
+router.post("/requests/:userId/decision",async(req,res,next)=>{
+ try{
+  if(!mongoose.Types.ObjectId.isValid(req.params.userId))return res.status(400).json({error:"Invalid account ID.",code:"INVALID_ID"});
+  const decision=req.body?.decision;
+  if(!["approved","rejected"].includes(decision))return res.status(400).json({error:"Choose approve or reject.",code:"INVALID_DECISION"});
+  const user=await User.findOne({_id:req.params.userId,role:"user",status:"pending"});
+  if(!user)return res.status(404).json({error:"This request is no longer pending.",code:"REQUEST_NOT_FOUND"});
+  user.status=decision;user.approvedAt=decision==="approved"?new Date():null;await user.save();
+  return res.json({user:publicUser(user),message:"Account request "+decision+"."});
+ }catch(error){return next(error);}
+});
+export default router;
