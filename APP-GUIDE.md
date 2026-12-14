@@ -1,92 +1,146 @@
-# LifeOS — Feature and code guide
+# LifeOS — product, architecture and operating notes
 
-## Overview
+## Product behaviour
 
-LifeOS is a personal planning app. It supports capturing longer-term goals, deciding today's actions, maintaining repeatable habits and saving personal notes.
+LifeOS is local-first. It should not disable a useful personal workspace just because a person has not received an online ID yet.
 
-## Features
+### Account states
 
-### Overview
-- Active goal count.
-- Today's completed action count.
-- Average progress over active goals.
-- Quick view of goals and today's actions.
+- **Guest / local:** no online account. Activity is stored in the guest workspace on this browser.
+- **Pending:** registration has produced a unique LifeOS ID, but the single administrator has not approved it. Activity remains local and the app periodically checks for approval.
+- **Approved:** server routes unlock. Local activity can merge into the account workspace in Atlas. The account can retrieve and sync only its own data.
+- **Rejected:** cloud sync stays disabled; the local workspace remains available on this device.
 
-### Goals
-Each goal contains an ID, title, area, priority, target date, reason/notes, progress percentage and completion status. The area options are Career, Health, Business, Finance, Learning and Personal. Progress advances in 10% increments.
+The React UI asks before merging guest activity into a signed-in account. Local storage is also separated by account ID, so two accounts using the same browser do not share the same local workspace.
 
-### Daily actions
-One-off tasks are assigned to the current local calendar date and can be completed, reopened or deleted.
-
-### Habits
-Repeatable habits can be added, checked off for the current date and removed. This MVP stores only the latest completion date, not a full streak history.
-
-### Notes
-Notes contain a title, body and update timestamp. They can be created and deleted.
-
-### Appearance and backups
-The theme can follow the system setting or be set to light/dark. A JSON export contains all app data and theme. Import replaces the current local data after confirmation.
-
-## React architecture
+## Frontend structure
 
 | File / component | Responsibility |
 | --- | --- |
-| `src/main.jsx` | Mounts the React application |
-| `src/App.jsx` | App state, local persistence, actions, PWA registration and page composition |
-| `Sidebar` | Desktop navigation |
-| `MobileNav` | Mobile bottom navigation |
-| `Topbar` | Current page and theme toggle |
-| `Dashboard` | KPI cards, goals preview and quick task entry |
-| `GoalsPage` | Goal filtering and progress controls |
-| `TodayPage` | Daily checklist and habits |
-| `NotesPage` | Notes list |
-| `SettingsPage` | Theme, export, import, install and clear-data actions |
-| `GoalForm`, `NoteForm` | Controlled React forms in modal dialogs |
-| `src/index.css` | Tailwind import and global styles |
-| `vite.config.js` | React plugin, Tailwind Vite plugin and deployment base path |
+| src/main.jsx | Mounts the React app |
+| src/App.jsx | React pages, state, local storage, account flow, sync, 35-day check-ins and reminders |
+| src/api.js | Same-origin API client with structured errors |
+| src/index.css | Tailwind CSS import and global browser styles |
+| Sidebar, MobileNav, Topbar | Responsive navigation and account/sync status |
+| Dashboard | Motivation, 35-day challenge, summary cards, goals and today's actions |
+| GoalsPage | Goal CRUD, categories, filtering and progress |
+| TodayPage | Daily tasks and repeatable habits |
+| NotesPage | Notes list |
+| SettingsPage | Theme, local/cloud sync, reminder hours, notification permission and backups |
+| AccountDialog | Login, ID request, approval status and logout |
+| AdminPage | Single-admin request inbox and approve/reject controls |
 
-## Data storage
+## Backend structure
 
-The app persists one object at localStorage key `lifeos-data-v2`:
+| File / module | Responsibility |
+| --- | --- |
+| server/index.js | Express server, TLS-aware Mongo connection, secure sessions, security headers, API middleware and static React hosting |
+| server/models/User.js | Account, generated LifeOS ID, password hash, role, approval state and reminder preferences |
+| server/models/Workspace.js | One private activity document per user |
+| server/models/PushSubscription.js | Per-device Web Push subscription |
+| server/models/ReminderDispatch.js | Unique per-user, per-local-hour push deduplication |
+| server/routes/auth.js | Register, login, current session, logout and approved-account preferences |
+| server/routes/workspace.js | Approved-user-only get and sync routes |
+| server/routes/admin.js | Pending requests, account lists and approval decisions |
+| server/routes/push.js | VAPID public key, subscribe and unsubscribe |
+| server/middleware/security.js | Authentication, approval, admin and same-origin guards |
+| server/utils/workspace.js | Input sanitization and conflict-aware merge rules |
+| server/push/reminders.js | Hourly, timezone-aware push scheduler |
+| server/scripts/create-admin.js | One-time administrator bootstrap |
+| server/scripts/generate-vapid.js | VAPID key generation |
+| server/tests/workspace.test.js | Workspace sanitization and merge tests |
 
-```js
-{
-  goals: [{ id, title, area, priority, date, note, progress, done }],
-  tasks: [{ id, text, date, done }],
-  habits: [{ id, name, completedOn }],
-  notes: [{ id, title, body, updatedAt }],
-  theme: "system" | "light" | "dark"
-}
-```
+## MongoDB collections and isolation
 
-All user data stays in the current browser profile. There is no API, database, login, multi-user sharing or cross-device cloud sync.
+### users
+- MongoDB _id
+- Unique publicId such as LIFE-12AB34CD
+- Name and unique normalized email
+- bcrypt password hash (passwordHash, excluded from normal query projections)
+- Server-controlled role: user or admin
+- Server-controlled status: pending, approved or rejected
+- Requested/preferred handle (informational; actual ID is generated by the server)
+- Approved/requested timestamps
+- Time zone and hourly-reminder preferences
 
-## PWA behavior
+A partial unique index on role allows only one document with role admin. Public registration always sets role user; clients cannot send a role to promote themselves.
 
-- Vite copies the files in `public/` into the production build.
-- The web app manifest defines the install name, icon, display and start URL.
-- The service worker caches the app shell and same-origin assets.
-- The app registers the worker using Vite's `BASE_URL`, so it remains inside the GitHub Pages project path.
+### workspaces
+One document per user, with a unique indexed userId:
+- goals
+- tasks
+- habits
+- notes
+- 35-day challenge state
+- sync revision
 
-## Local development
+Workspace routes derive userId from the authenticated session. They do not accept a client-selected account ID.
 
-```bash
-npm install
-npm run dev
-npm run build
-npm run preview
-```
+### lifeos_sessions
+The Mongo-backed express-session store. The browser cookie contains only a session identifier, not the session object, password or Atlas URI.
 
-## Deployment
+### pushSubscriptions and reminderDispatches
+Store device push subscriptions and deduplicate sends per approved account and local hour.
 
-GitHub Actions runs `npm install`, `npm run build`, uploads `dist/` and deploys it to GitHub Pages. For this repository, Vite's base path must remain `/Life0S/`.
+## API routes
 
-A repository administrator must select **Settings → Pages → Build and deployment → Source: GitHub Actions** once. The GitHub connector cannot change that setting.
+| Method | Route | Access |
+| --- | --- | --- |
+| POST | /api/auth/register | Public, rate limited |
+| POST | /api/auth/login | Public, rate limited |
+| GET | /api/auth/me | Session if present |
+| POST | /api/auth/logout | Signed-in session |
+| PATCH | /api/auth/preferences | Approved account |
+| GET | /api/workspace | Approved account, own workspace |
+| POST | /api/workspace/sync | Approved account, own workspace |
+| GET | /api/admin/requests | Sole admin |
+| GET | /api/admin/accounts | Sole admin |
+| POST | /api/admin/requests/:userId/decision | Sole admin |
+| GET | /api/push/public-key | Public VAPID key only |
+| POST | /api/push/subscribe | Approved account |
+| POST | /api/push/unsubscribe | Approved account |
+| GET | /api/health | Health metadata (no secrets) |
 
-## Important limitations
+## Credential and session handling
 
-- No backend, account authentication or cloud sync.
-- Local data may be lost when browser/site data is cleared.
-- JSON backups are the current data portability mechanism.
-- No remote push notification service.
-- Habit completion is stored as a single last-completed date; historical streak analytics are not implemented.
+- Registration accepts a password of at least 12 characters and hashes it using bcrypt (cost 12).
+- Login compares the submitted password against the hash on the server and regenerates the session to reduce session-fixation risk.
+- Production uses an opaque __Host-lifeos.sid cookie with Secure, HttpOnly, SameSite=Lax, Path=/, and no Domain attribute.
+- express-session stores session records in MongoDB via connect-mongo. No JWT is sent to the React app.
+- The exact app origin is validated for state-changing API requests. API responses are marked Cache-Control: no-store.
+- Atlas connection string and session secret remain server environment variables, never Vite-exposed variables.
+
+## Local and cloud merge
+
+Each local item has a client-generated ID and updated timestamp. Deletes are represented by a tombstone timestamp rather than removing the record immediately. The backend sanitizes fields and bounds collection sizes before saving. For identical IDs, the newer timestamp wins; independent records merge. A MongoDB revision check retries concurrent workspace writes.
+
+This is a simple last-write-wins merge, not a full CRDT. It prevents many common overwrite problems but cannot semantically merge simultaneous edits to the same note or goal. Keep backups during early use.
+
+## 35-day challenge
+
+The challenge measures 35 check-ins, not 35 consecutive calendar days. A missed day does not delete previous check-ins or reset progress. After completing all 35, the user can start a new reset.
+
+## Hourly reminders
+
+- Default time zone: Asia/Kolkata.
+- Default window: 09:00–21:00, no send at/after the end hour.
+- Guest/pending: an in-app nudge and optional local notification while the app is open. There is no background server notification for an unapproved account.
+- Approved with VAPID subscription: the server scheduler sends a Web Push at the top of each local hour. The database unique index prevents duplicate sends in multi-process situations.
+- Push must be enabled explicitly by the user for each device. On iPhone, install the web app to the Home Screen before granting notification permission.
+
+## Deployment and one-time setup
+
+- Render serves both the compiled React app and /api from one HTTPS origin.
+- Render RENDER_EXTERNAL_URL is used to determine the allowed origin if APP_ORIGIN is not manually set.
+- Atlas MONGODB_URI and a random SESSION_SECRET must exist before server start.
+- Run npm run admin:create once with ADMIN_EMAIL, ADMIN_NAME and a unique ADMIN_PASSWORD (minimum 16 characters).
+- For background push, add VAPID keys to the server environment.
+- Keep the Render service on an always-on plan if the hourly cron scheduler must run even when no user is visiting the app.
+
+## Honest MVP gaps
+
+- No email verification, password reset, admin email alert or audit trail yet.
+- No multi-admin or roles/permissions beyond user vs one admin.
+- No advanced conflict resolution/CRDT.
+- Local data is per browser/account key; device loss or clearing site storage can remove unsynced data.
+- Cloud sync is only active when the account is approved and the server/database are configured.
