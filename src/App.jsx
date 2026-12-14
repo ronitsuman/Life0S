@@ -14,6 +14,8 @@ const GUEST_DATA_KEY = DATA_KEY + ":guest";
 const OLD_DATA_KEY = "lifeos-data-v2";
 const THEME_KEY = "lifeos-theme-v1";
 const LOCAL_REMINDERS_KEY = "lifeos-local-reminders-v1";
+const LOCAL_TRIAL_KEY = "lifeos-local-trial-start-v1";
+const FREE_TRIAL_DAYS = 5;
 const TODAY = () => {
   const date = new Date();
   return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
@@ -99,6 +101,32 @@ function mergeLocalWorkspaces(baseInput, incomingInput) {
 }
 function accountStorageKey(user) {
   return DATA_KEY + ":account:" + user.id;
+}
+
+function getLocalTrialStartedAt() {
+  try {
+    const saved = localStorage.getItem(LOCAL_TRIAL_KEY);
+    if (saved && Number.isFinite(new Date(saved).getTime())) return saved;
+    const started = new Date().toISOString();
+    localStorage.setItem(LOCAL_TRIAL_KEY, started);
+    return started;
+  } catch {
+    return new Date().toISOString();
+  }
+}
+function addDays(value, days) {
+  const date = new Date(value);
+  date.setDate(date.getDate() + days);
+  return date;
+}
+function remainingTrialDays(end, now = Date.now()) {
+  if (!end) return 0;
+  return Math.max(0, Math.ceil((new Date(end).getTime() - now) / 86400000));
+}
+function isPremiumAccount(account, now = Date.now()) {
+  if (account?.role === "admin") return true;
+  if (account?.plan !== "premium" || account?.subscriptionStatus !== "active") return false;
+  return !account.subscriptionExpiresAt || new Date(account.subscriptionExpiresAt).getTime() > now;
 }
 
 function localDateLabel(value) {
