@@ -19,6 +19,11 @@ function zonedClock(date, timeZone) {
   };
 }
 
+function dateOrdinal(value) {
+  const [year, month, day] = String(value).split("-").map(Number);
+  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+}
+
 function minuteOfDay(value) {
   const [hour, minute] = String(value || "00:00").split(":").map(Number);
   return hour * 60 + minute;
@@ -41,8 +46,10 @@ function scheduledNow(reminder, clock) {
   const start = minuteOfDay(reminder.startTime);
   const end = minuteOfDay(reminder.endTime);
   const now = clock.hour * 60 + clock.minute;
-  const interval = Math.max(5, Math.min(720, Number(reminder.intervalMinutes) || 60));
-  return now >= start && now < end && (now - start) % interval === 0;
+  const interval = Math.max(5, Math.min(10080, Number(reminder.intervalMinutes) || 60));
+  const anchorDate = reminder.anchorDate || clock.date;
+  const elapsed = (dateOrdinal(clock.date) - dateOrdinal(anchorDate)) * 1440 + (now - start);
+  return elapsed >= 0 && now >= start && now < end && elapsed % interval === 0;
 }
 
 async function sendToUser(user, subscriptions, reminder, key) {
