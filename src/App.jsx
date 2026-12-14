@@ -724,6 +724,10 @@ export default function App() {
   const [adminLoading,setAdminLoading] = useState(false);
   const [adminError,setAdminError] = useState("");
   const [pushEnabled,setPushEnabled] = useState(false);
+  const [upgradeOpen,setUpgradeOpen] = useState(false);
+  const [activeReminder,setActiveReminder] = useState(null);
+  const [trialNow,setTrialNow] = useState(Date.now());
+  const [localTrialStartedAt] = useState(getLocalTrialStartedAt);
   const dataRef = useRef(data);
   const syncReady = useRef(false);
   const syncTimer = useRef(null);
@@ -733,12 +737,17 @@ export default function App() {
   const account = auth.user;
   const isApproved = account?.status === "approved";
   const isAdmin = account?.role === "admin";
+  const isPremium = isPremiumAccount(account, trialNow);
+  const trialEnd = account?.status === "approved" ? account?.trialEndsAt : addDays(localTrialStartedAt, FREE_TRIAL_DAYS);
+  const canTrack = isPremium || Boolean(trialEnd && new Date(trialEnd).getTime() > trialNow);
+  const trialDaysLeft = isPremium ? 0 : remainingTrialDays(trialEnd, trialNow);
   const tasksToday = useMemo(() => visible(data.tasks).filter(task=>task.date===TODAY()),[data.tasks]);
   const activeGoals = useMemo(() => visible(data.goals).filter(goal=>!goal.done),[data.goals]);
 
   useEffect(()=>{dataRef.current=data;try{localStorage.setItem(localStorageKey,JSON.stringify(data));}catch{notify("Local storage is full. Export a backup.");}},[data,localStorageKey]);
   useEffect(()=>{try{localStorage.setItem(THEME_KEY,theme);}catch{};const root=document.documentElement;const media=window.matchMedia("(prefers-color-scheme: dark)");const apply=()=>root.classList.toggle("dark",theme==="dark"||(theme==="system"&&media.matches));apply();media.addEventListener?.("change",apply);return()=>media.removeEventListener?.("change",apply);},[theme]);
   useEffect(()=>{try{localStorage.setItem(LOCAL_REMINDERS_KEY,JSON.stringify(localReminders));}catch{}},[localReminders]);
+  useEffect(()=>{const timer=window.setInterval(()=>setTrialNow(Date.now()),30000);return()=>window.clearInterval(timer);},[]);
 
   useEffect(()=>{
     let alive=true;
