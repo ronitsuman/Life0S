@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import User from "../models/User.js";
 import {requireAuth,requireApproved,requireAdmin} from "../middleware/security.js";
 import {publicUser} from "./auth.js";
+import {FREE_TRIAL_DAYS} from "../utils/entitlements.js";
 const router=Router();
 router.use(requireAuth,requireApproved,requireAdmin);
 router.get("/requests",async(req,res,next)=>{
@@ -23,7 +24,7 @@ router.post("/requests/:userId/decision",async(req,res,next)=>{
   if(!["approved","rejected"].includes(decision))return res.status(400).json({error:"Choose approve or reject.",code:"INVALID_DECISION"});
   const user=await User.findOne({_id:req.params.userId,role:"user",status:"pending"});
   if(!user)return res.status(404).json({error:"This request is no longer pending.",code:"REQUEST_NOT_FOUND"});
-  user.status=decision;user.approvedAt=decision==="approved"?new Date():null;\n  if(decision==="approved"&&!user.trialStartedAt){user.trialStartedAt=new Date();user.trialEndsAt=new Date(Date.now()+5*24*60*60*1000);}\n  await user.save();
+  user.status=decision;user.approvedAt=decision==="approved"?new Date():null;\n  if(decision==="approved"&&!user.trialStartedAt){user.trialStartedAt=new Date();user.trialEndsAt=new Date(Date.now()+FREE_TRIAL_DAYS*24*60*60*1000);}\n  await user.save();
   return res.json({user:publicUser(user),message:"Account request "+decision+"."});
  }catch(error){return next(error);}
 });
