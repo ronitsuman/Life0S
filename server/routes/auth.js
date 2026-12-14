@@ -109,6 +109,10 @@ router.patch("/preferences",requireAuth,requireApproved,async(req,res,next)=>{
   const parsed=preferencesSchema.safeParse(req.body);
   if(!parsed.success)return res.status(400).json({error:"Invalid reminder settings.",code:"VALIDATION_ERROR"});
   const update=parsed.data;
+  const isPremium=req.user.role==="admin"||(req.user.plan==="premium"&&req.user.subscriptionStatus==="active"&&(!req.user.subscriptionExpiresAt||new Date(req.user.subscriptionExpiresAt)>new Date()));
+  if(!isPremium&&("timeZone" in update||"reminderStartHour" in update||"reminderEndHour" in update)){
+   return res.status(402).json({error:"Custom reminder timing is a Premium feature.",code:"PREMIUM_REQUIRED"});
+  }
   if(update.timeZone){try{new Intl.DateTimeFormat("en-US",{timeZone:update.timeZone}).format(new Date());}catch{return res.status(400).json({error:"Choose a valid time zone.",code:"INVALID_TIME_ZONE"});}}
   Object.assign(req.user.preferences,update);await req.user.save();
   return res.json({preferences:publicUser(req.user).preferences});
