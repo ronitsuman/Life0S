@@ -17,7 +17,7 @@ test("expired free account is read-only",()=>{
  const entitlements=getPublicEntitlements(user,now);
  assert.equal(entitlements.canTrack,false);
  assert.equal(entitlements.readOnly,true);
- assert.equal(entitlements.historyDays,5);
+ assert.equal(entitlements.freeTrialDays,5);
 });
 
 test("active Premium account has full tracking and reminder customisation",()=>{
