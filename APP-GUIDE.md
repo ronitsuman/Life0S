@@ -1,58 +1,53 @@
-# LifeOS app guide
+# LifeOS — Feature and code guide
 
-## What the app does
+## Overview
 
-LifeOS is a personal planning PWA. It gives you one place to capture longer-term goals, decide today's actions, keep repeatable habits, and store quick notes.
+LifeOS is a personal planning app. It supports capturing longer-term goals, deciding today's actions, maintaining repeatable habits and saving personal notes.
 
-### 1. Overview
-- Shows the number of active goals.
-- Shows how many tasks scheduled for the current local calendar day are complete.
-- Calculates average progress across active goals.
-- Shows a short list of goals and today's actions.
+## Features
 
-### 2. My goals
-Each goal stores:
-- Title
-- Area (Career, Health, Business, Finance, Learning, Personal)
-- Priority (High, Medium, Low)
-- Optional target date
-- Optional reason/notes
-- Progress from 0% to 100% in 10% increments
+### Overview
+- Active goal count.
+- Today's completed action count.
+- Average progress over active goals.
+- Quick view of goals and today's actions.
 
-Goals can be created, edited, progressed, and deleted.
+### Goals
+Each goal contains an ID, title, area, priority, target date, reason/notes, progress percentage and completion status. The area options are Career, Health, Business, Finance, Learning and Personal. Progress advances in 10% increments.
 
-### 3. Daily actions
-- Add one-off actions for today.
-- Mark actions complete or incomplete.
-- Delete actions.
-- Add repeatable habits and check each habit off for the current day.
+### Daily actions
+One-off tasks are assigned to the current local calendar date and can be completed, reopened or deleted.
 
-### 4. Notes
-- Save a title and free-form note body.
-- View notes with their last-updated date.
-- Delete notes.
+### Habits
+Repeatable habits can be added, checked off for the current date and removed. This MVP stores only the latest completion date, not a full streak history.
 
-### 5. Appearance and backups
-- Theme can follow the device, or be forced to light/dark.
-- Export all LifeOS data as a JSON backup.
-- Import a previous JSON backup. Import replaces the current browser data after confirmation.
-- Clear all local data after confirmation.
+### Notes
+Notes contain a title, body and update timestamp. They can be created and deleted.
 
-## How it is implemented
+### Appearance and backups
+The theme can follow the system setting or be set to light/dark. A JSON export contains all app data and theme. Import replaces the current local data after confirmation.
 
-| File | Responsibility |
+## React architecture
+
+| File / component | Responsibility |
 | --- | --- |
-| `index.html` | App shell, navigation, goal/note dialogs, and script/style references |
-| `styles.css` | Responsive layouts, iPhone bottom navigation, theme tokens, forms, cards and dialog styling |
-| `app.js` | App state, rendering, event handlers, CRUD operations, progress, local storage and backup import/export |
-| `manifest.webmanifest` | PWA name, icons, launch URL and standalone display settings |
-| `sw.js` | Caches the app shell for repeat and offline visits |
-| `icon.svg` | Simple app icon |
-| `.github/workflows/deploy.yml` | Publishes repository root to GitHub Pages on pushes to `main` |
+| `src/main.jsx` | Mounts the React application |
+| `src/App.jsx` | App state, local persistence, actions, PWA registration and page composition |
+| `Sidebar` | Desktop navigation |
+| `MobileNav` | Mobile bottom navigation |
+| `Topbar` | Current page and theme toggle |
+| `Dashboard` | KPI cards, goals preview and quick task entry |
+| `GoalsPage` | Goal filtering and progress controls |
+| `TodayPage` | Daily checklist and habits |
+| `NotesPage` | Notes list |
+| `SettingsPage` | Theme, export, import, install and clear-data actions |
+| `GoalForm`, `NoteForm` | Controlled React forms in modal dialogs |
+| `src/index.css` | Tailwind import and global styles |
+| `vite.config.js` | React plugin, Tailwind Vite plugin and deployment base path |
 
-## Data model
+## Data storage
 
-The app stores one JSON object under the browser key `lifeos-data-v1`:
+The app persists one object at localStorage key `lifeos-data-v2`:
 
 ```js
 {
@@ -64,24 +59,34 @@ The app stores one JSON object under the browser key `lifeos-data-v1`:
 }
 ```
 
-All persistent app data is stored in browser `localStorage`. There is no API call, database, account system, login, cross-device sync, or server-side copy in this MVP.
+All user data stays in the current browser profile. There is no API, database, login, multi-user sharing or cross-device cloud sync.
 
-## Important limitations
+## PWA behavior
 
-- Data is tied to a browser profile on one device. Browser/site-data clearing can erase it.
-- Use JSON export before switching devices or clearing browser data.
-- The service worker caches the app shell, not a remote database.
-- Habits currently store whether they were completed today, not a historical streak calendar.
-- This version does not send push notifications or reminders.
-- It is a personal tracker, not a multi-user family workspace.
+- Vite copies the files in `public/` into the production build.
+- The web app manifest defines the install name, icon, display and start URL.
+- The service worker caches the app shell and same-origin assets.
+- The app registers the worker using Vite's `BASE_URL`, so it remains inside the GitHub Pages project path.
+
+## Local development
+
+```bash
+npm install
+npm run dev
+npm run build
+npm run preview
+```
 
 ## Deployment
 
-The site is deployed through GitHub Actions. One-time setup is required by a repository administrator:
+GitHub Actions runs `npm install`, `npm run build`, uploads `dist/` and deploys it to GitHub Pages. For this repository, Vite's base path must remain `/Life0S/`.
 
-1. Open **Settings → Pages** in the Life0S repository.
-2. In **Build and deployment**, set **Source** to **GitHub Actions**.
-3. Open **Actions** and re-run the latest **Deploy LifeOS to GitHub Pages** workflow (or push a new commit to `main`).
-4. Wait for the workflow to complete successfully. Only then is the public Pages URL live.
+A repository administrator must select **Settings → Pages → Build and deployment → Source: GitHub Actions** once. The GitHub connector cannot change that setting.
 
-Expected URL: https://ronitsuman.github.io/Life0S/
+## Important limitations
+
+- No backend, account authentication or cloud sync.
+- Local data may be lost when browser/site data is cleared.
+- JSON backups are the current data portability mechanism.
+- No remote push notification service.
+- Habit completion is stored as a single last-completed date; historical streak analytics are not implemented.
