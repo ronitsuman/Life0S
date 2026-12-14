@@ -217,38 +217,37 @@ function MobileNav({ view, account, onNavigate }) {
 }
 function ChallengeCard({ challenge, onStart, onCheckin }) {
   const today = TODAY();
-  const day = currentDayOfChallenge(challenge);
   const isStarted = Boolean(challenge.startedAt);
-  const isFinished = isStarted && dateOrdinal(today) - dateOrdinal(challenge.startedAt) >= 35;
   const checked = challenge.checkedDays.includes(today);
-  const done = challenge.checkedDays.filter(dayValue => dateOrdinal(dayValue) >= dateOrdinal(challenge.startedAt || today) && dateOrdinal(dayValue) <= dateOrdinal(challenge.startedAt || today) + 34).length;
-  const percent = Math.round(done / 35 * 100);
+  const done = challenge.checkedDays.filter(dayValue => dateOrdinal(dayValue) >= dateOrdinal(challenge.startedAt || today)).length;
+  const isFinished = isStarted && done >= 35;
+  const day = isStarted ? Math.min(35, done + (checked ? 0 : 1)) : 1;
+  const percent = Math.round(Math.min(35, done) / 35 * 100);
   const week = Math.min(4, Math.floor((Math.max(1, day) - 1) / 7));
   return <section className="relative mb-5 overflow-hidden rounded-[24px] bg-[#203f2d] p-5 text-white shadow-[0_15px_40px_rgba(35,73,45,.15)] sm:p-7">
     <div className="pointer-events-none absolute -right-14 -top-24 h-72 w-72 rounded-full border border-white/10 shadow-[0_0_0_30px_rgba(255,255,255,.025),0_0_0_68px_rgba(255,255,255,.02)]" />
     <div className="relative z-10 grid gap-5 lg:grid-cols-[1fr_265px] lg:items-center">
       <div>
-        <div className="mb-3 flex flex-wrap items-center gap-2"><span className="rounded-full bg-white/10 px-2.5 py-1 text-[9px] font-extrabold tracking-[.15em] text-[#d4e6ca]">YOUR 35-DAY RESET</span><span className="inline-flex items-center gap-1 text-[9px] text-[#c2d5c1]"><Flame size={12} /> Progress over perfection</span></div>
+        <div className="mb-3 flex flex-wrap items-center gap-2"><span className="rounded-full bg-white/10 px-2.5 py-1 text-[9px] font-extrabold tracking-[.15em] text-[#d4e6ca]">YOUR 35-CHECK-IN RESET</span><span className="inline-flex items-center gap-1 text-[9px] text-[#c2d5c1]"><Flame size={12} /> Progress over perfection</span></div>
         <h2 className="max-w-xl text-[23px] font-extrabold leading-tight tracking-[-.045em] sm:text-[28px]">{isFinished ? "You showed up for 35 days." : "Make the next 35 days count."}</h2>
-        <p className="mt-2 max-w-lg text-[11px] leading-5 text-[#c8d9c8] sm:text-xs">{isStarted ? "Day " + day + " of 35 · " + WEEK_THEMES[week] + ". A missed day is not a reason to quit. Start again with the next small action." : "One daily check-in. A few meaningful actions. A little more consistency than yesterday."}</p>
+        <p className="mt-2 max-w-lg text-[11px] leading-5 text-[#c8d9c8] sm:text-xs">{isStarted ? "Day " + day + " of 35 · " + WEEK_THEMES[week] + ". A missed day does not reset your progress. Come back and do the next check-in." : "One daily check-in. A few meaningful actions. A little more consistency than yesterday."}</p>
         <div className="mt-5 max-w-md">
-          <div className="mb-2 flex items-center justify-between text-[10px]"><span className="text-[#c4d7c3]">{isStarted ? done + " of 35 check-ins complete" : "Your journey starts with one check-in"}</span><strong>{isStarted ? percent + "%" : "35 days"}</strong></div>
+          <div className="mb-2 flex items-center justify-between text-[10px]"><span className="text-[#c4d7c3]">{isStarted ? Math.min(done,35) + " of 35 check-ins complete" : "Your journey starts with one check-in"}</span><strong>{isStarted ? percent + "%" : "35 days"}</strong></div>
           <div className="h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#c7dfaa] transition-all duration-500" style={{ width: (isStarted ? percent : 0) + "%" }} /></div>
         </div>
       </div>
       <div className="relative z-10 rounded-2xl border border-white/10 bg-white/[.07] p-4 backdrop-blur-sm">
         <div className="mb-3 flex items-center justify-between"><span className="text-[10px] font-bold text-[#d2e1cf]">TODAY'S PROMISE</span><CalendarDays size={15} className="text-[#b9d2b0]" /></div>
-        {isStarted ? <><div className="mb-3 flex items-end justify-between"><div><strong className="text-4xl font-extrabold tracking-tight">{day}<span className="text-base text-[#bfd1bd]">/35</span></strong><p className="mt-1 text-[9px] text-[#c6d7c5]">Day in your journey</p></div><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#d0e4b8] text-[#27462f]"><Award size={20} /></div></div>
-          <Button variant="primary" onClick={onCheckin} disabled={checked || isFinished} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]">{checked ? <><CheckCircle2 size={14} /> Today's check-in done</> : isFinished ? "Journey completed" : <><Check size={14} /> I showed up today</>}</Button>
-        </> : <><p className="mb-4 text-sm font-bold text-white">Start small. Stay honest. Keep going.</p><Button variant="primary" onClick={onStart} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]"><Zap size={14} /> Start my 35-day journey</Button></>}
+        {isFinished ? <><div className="mb-3 flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#d0e4b8] text-[#27462f]"><Award size={20} /></div><div><strong className="block text-sm font-extrabold">Journey complete</strong><span className="mt-1 block text-[9px] text-[#c6d7c5]">35 meaningful check-ins.</span></div></div><Button variant="primary" onClick={onStart} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]"><RefreshCw size={13}/> Start a new 35-day reset</Button></>
+        : isStarted ? <><div className="mb-3 flex items-end justify-between"><div><strong className="text-4xl font-extrabold tracking-tight">{day}<span className="text-base text-[#bfd1bd]">/35</span></strong><p className="mt-1 text-[9px] text-[#c6d7c5]">Next check-in</p></div><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#d0e4b8] text-[#27462f]"><Award size={20} /></div></div><Button variant="primary" onClick={onCheckin} disabled={checked} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]">{checked ? <><CheckCircle2 size={14} /> Today's check-in done</> : <><Check size={14} /> I showed up today</>}</Button></>
+        : <><p className="mb-4 text-sm font-bold text-white">Start small. Stay honest. Keep going.</p><Button variant="primary" onClick={onStart} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]"><Zap size={14} /> Start my 35-day journey</Button></>}
       </div>
     </div>
     {isStarted && <div className="relative z-10 mt-5 grid grid-cols-7 gap-1.5 sm:grid-cols-14 lg:grid-cols-35">
       {Array.from({ length: 35 }, (_, index) => {
-        const date = challenge.startedAt ? new Date(dateOrdinal(challenge.startedAt) * 86400000 + index * 86400000).toISOString().slice(0, 10) : "";
-        const isDone = challenge.checkedDays.includes(date);
-        const isCurrent = index + 1 === day;
-        return <div key={index} title={"Day " + (index + 1) + (isDone ? " · complete" : "")} className={"grid h-7 place-items-center rounded-lg text-[9px] font-bold " + (isDone ? "bg-[#cfe5b5] text-[#23442d]" : isCurrent ? "border border-[#d1e5b9] bg-white/15 text-white" : "bg-white/[.08] text-[#b9cdb8]")}>{isDone ? <Check size={12} /> : index + 1}</div>;
+        const isDone = index < Math.min(done,35);
+        const isCurrent = !isFinished && index + 1 === day;
+        return <div key={index} title={"Check-in " + (index + 1) + (isDone ? " · complete" : "")} className={"grid h-7 place-items-center rounded-lg text-[9px] font-bold " + (isDone ? "bg-[#cfe5b5] text-[#23442d]" : isCurrent ? "border border-[#d1e5b9] bg-white/15 text-white" : "bg-white/[.08] text-[#b9cdb8]")}>{isDone ? <Check size={12} /> : index + 1}</div>;
       })}
     </div>}
   </section>;
@@ -467,7 +466,7 @@ function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminder
       <Panel>
         <h2 className="mb-4 text-sm font-extrabold text-stone-900 dark:text-stone-100">Hourly reset reminders</h2>
         <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Remind me every hour</p><p className="mt-1 text-[10px] text-stone-400">A gentle pause to check your focus, water and next step.</p></div><button onClick={toggleReminders} className={"relative h-6 w-11 rounded-full transition " + (remindersOn ? "bg-[#517a55]" : "bg-stone-300 dark:bg-[#4b574c]")} aria-label="Toggle hourly reminders"><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition " + (remindersOn ? "left-6" : "left-1")} /></button></div>
-        <div className="mt-4 grid grid-cols-2 gap-3"><Field label="Start hour"><select className={inputClass} value={start} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderStartHour:Number(event.target.value)}) : onLocalReminders({...localReminders,startHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=><option key={i} value={i}>{String(i).padStart(2,"0")}:00</option>)}</select></Field><Field label="End hour"><select className={inputClass} value={end} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderEndHour:Number(event.target.value)}) : onLocalReminders({...localReminders,endHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=>i+1).map(i=><option key={i} value={i}>{String(i%24).padStart(2,"0")}:00</option>)}</select></Field></div>
+        <div className="mt-4 grid grid-cols-2 gap-3"><Field label="Start hour"><select className={inputClass} value={start} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderStartHour:Number(event.target.value)}) : onLocalReminders({...localReminders,startHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=>i).filter(i=>i<end).map(i=><option key={i} value={i}>{String(i).padStart(2,"0")}:00</option>)}</select></Field><Field label="End hour"><select className={inputClass} value={end} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderEndHour:Number(event.target.value)}) : onLocalReminders({...localReminders,endHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=>i+1).filter(i=>i>start).map(i=><option key={i} value={i}>{String(i%24).padStart(2,"0")}:00</option>)}</select></Field></div>
         <div className="mt-4 rounded-xl bg-stone-50 p-3 text-[10px] leading-5 text-stone-500 dark:bg-[#17221a] dark:text-stone-400">Default window is 09:00–21:00 in your account time zone. You can change it or turn reminders off. No hourly alerts are sent during quiet hours.</div>
         {account?.status === "approved" ? <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Background push notifications</p><p className="mt-1 text-[10px] text-stone-400">{pushEnabled ? "This device is subscribed." : "Enable once to receive reminders when LifeOS is closed."}</p></div><Button variant={pushEnabled ? "secondary" : "primary"} disabled={pushBusy} onClick={togglePush}>{pushBusy ? "Please wait…" : pushEnabled ? "Disable on this device" : <><BellRing size={13}/> Enable notifications</>}</Button></div> :
           <p className="mt-4 border-t border-stone-100 pt-4 text-[10px] leading-5 text-stone-400 dark:border-[#344137]">While your ID is pending or you are offline, local hourly nudges work only while this app is open. Background push alerts unlock after approval.</p>}
