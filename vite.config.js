@@ -3,11 +3,20 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  // GitHub Pages project URL: https://ronitsuman.github.io/Life0S/
-  base: "/Life0S/",
+  // The app and API are served from one origin in production.
+  base: "/",
   plugins: [react(), tailwindcss()],
+  server: {
+    port: 5173,
+    proxy: {
+      "/api": {
+        target: "http://localhost:3001",
+        changeOrigin: false
+      }
+    }
+  },
   build: {
     outDir: "dist",
-    sourcemap: false,
-  },
+    sourcemap: false
+  }
 });
