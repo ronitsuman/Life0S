@@ -643,54 +643,52 @@ function ReminderPopup({ reminder, onClose }) {
   </AppModal>;
 }
 
-function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onEnableLocalNotifications, onDisablePush, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear }) {
+function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onEnableLocalNotifications, onDisablePush, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear, isPremium, canTrack, trialDaysLeft, onUpgrade, onSaveReminders }) {
   const preferences = account?.preferences || {};
-  const start = account?.status === "approved" ? preferences.reminderStartHour ?? 9 : localReminders.startHour;
-  const end = account?.status === "approved" ? preferences.reminderEndHour ?? 21 : localReminders.endHour;
   const remindersOn = account?.status === "approved" ? preferences.hourlyReminders !== false : localReminders.enabled;
   const [pushBusy,setPushBusy]=useState(false);
   async function toggleReminders() {
-    if (account?.status === "approved") {
-      await onUpdatePreferences({hourlyReminders: !remindersOn});
-    } else {
-      onLocalReminders({ ...localReminders, enabled: !remindersOn });
-    }
+    if(account?.status==="approved") await onUpdatePreferences({hourlyReminders:!remindersOn});
+    else onLocalReminders({...localReminders,enabled:!remindersOn});
   }
   async function togglePush() {
     setPushBusy(true);
-    try { if (pushEnabled) await onDisablePush(); else await onEnablePush(); }
+    try { if(pushEnabled) await onDisablePush(); else await onEnablePush(); }
     finally { setPushBusy(false); }
   }
   return <>
-    <Heading eyebrow="MAKE THE SYSTEM WORK FOR YOU" title="Settings & your data" description="Keep your information safe, set a helpful rhythm and stay in control." />
+    <Heading eyebrow="YOUR PLAN. YOUR RHYTHM." title="Settings & your data" description="Make your daily system feel personal, keep your data safe and choose how LifeOS checks in." />
     <div className="max-w-3xl space-y-4">
+      <SubscriptionPanel account={account} canTrack={canTrack} trialDaysLeft={trialDaysLeft} onUpgrade={onUpgrade}/>
       <Panel>
         <h2 className="mb-3 text-sm font-extrabold text-stone-900 dark:text-stone-100">Your account & cloud sync</h2>
         <div className="flex flex-col gap-3 rounded-xl bg-[#f0f4ed] p-4 dark:bg-[#29392c] sm:flex-row sm:items-center sm:justify-between">
-          <div><p className="text-[9px] font-extrabold tracking-[.16em] text-[#688368] dark:text-[#b8d0b0]">LIFEOS ID</p><p className="mt-1 text-lg font-extrabold text-[#28442f] dark:text-[#e0edd9]">{account?.publicId || "Local workspace"}</p><p className="mt-1 text-[10px] text-[#71856e] dark:text-[#bfd2b8]">{account ? account.email : "No online account is connected."}</p></div>
-          <StatusPill kind={account?.status === "approved" ? "cloud" : account?.status === "pending" ? "pending" : "local"}>{account?.status || "local only"}</StatusPill>
+          <div><p className="text-[9px] font-extrabold tracking-[.16em] text-[#688368] dark:text-[#b8d0b0]">LIFEOS ID</p><p className="mt-1 text-lg font-extrabold text-[#28442f] dark:text-[#e0edd9]">{account?.publicId||"Local workspace"}</p><p className="mt-1 text-[10px] text-[#71856e] dark:text-[#bfd2b8]">{account?account.email:"No online account is connected."}</p></div>
+          <StatusPill kind={account?.status==="approved"?"cloud":account?.status==="pending"?"pending":"local"}>{account?.status||"local only"}</StatusPill>
         </div>
-        {account?.status === "approved" ? <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Private workspace sync</p><p className="mt-1 text-[10px] text-stone-400">{lastSync ? "Last sync: " + lastSync.toLocaleString("en-IN") : "Your local and cloud workspace will merge."}</p></div><Button onClick={onSync} disabled={syncStatus === "syncing"}><RefreshCw size={13} className={syncStatus === "syncing" ? "animate-spin" : ""}/> Sync now</Button></div> :
-          <p className="mt-3 text-[11px] leading-5 text-stone-500 dark:text-stone-400">{account?.status === "pending" ? "Your ID is waiting for the administrator. You can keep using this app locally; cloud storage unlocks after approval." : "Create an ID request and wait for administrator approval before online sync is activated."}</p>}
+        {account?.status==="approved"&&<div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Private workspace sync</p><p className="mt-1 text-[10px] text-stone-400">{lastSync?"Last sync: "+lastSync.toLocaleString("en-IN"):canTrack?"Your local and cloud workspace will merge.":"Read-only cloud access · Upgrade to resume syncing."}</p></div><Button onClick={onSync} disabled={syncStatus==="syncing"||!canTrack}><RefreshCw size={13} className={syncStatus==="syncing"?"animate-spin":""}/> Sync now</Button></div>}
+        {account?.status==="pending"&&<p className="mt-3 text-[11px] leading-5 text-stone-500 dark:text-stone-400">Your ID is waiting for administrator approval. You can keep using your local workspace during the free trial.</p>}
       </Panel>
+      {isPremium&&<PremiumRemindersPanel reminders={preferences.reminders||[]} onSave={onSaveReminders}/>}
+      {!isPremium&&<Panel className="border-dashed border-[#c7d8be] dark:border-[#4b6447]">
+        <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eaf2e5] text-[#557a55] dark:bg-[#2c3d2e] dark:text-[#bdd4b4]"><Sparkles size={18}/></span><div className="min-w-0 flex-1"><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Custom reminders are a Premium feature</h2><p className="mt-1 text-[10px] leading-5 text-stone-500 dark:text-stone-400">Premium lets you create multiple reminders, choose intervals from 5 minutes to 7 days, pick weekdays, and show text, image or video reminders as a screen pop-up.</p><Button className="mt-3" variant="primary" onClick={onUpgrade}><Sparkles size={13}/> Explore Premium</Button></div></div>
+      </Panel>}
       <Panel>
-        <h2 className="mb-4 text-sm font-extrabold text-stone-900 dark:text-stone-100">Hourly reset reminders</h2>
-        <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Remind me every hour</p><p className="mt-1 text-[10px] text-stone-400">A gentle pause to check your focus, water and next step.</p></div><button onClick={toggleReminders} className={"relative h-6 w-11 rounded-full transition " + (remindersOn ? "bg-[#517a55]" : "bg-stone-300 dark:bg-[#4b574c]")} aria-label="Toggle hourly reminders"><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition " + (remindersOn ? "left-6" : "left-1")} /></button></div>
-        <div className="mt-4 grid grid-cols-2 gap-3"><Field label="Start hour"><select className={inputClass} value={start} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderStartHour:Number(event.target.value)}) : onLocalReminders({...localReminders,startHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=>i).filter(i=>i<end).map(i=><option key={i} value={i}>{String(i).padStart(2,"0")}:00</option>)}</select></Field><Field label="End hour"><select className={inputClass} value={end} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderEndHour:Number(event.target.value)}) : onLocalReminders({...localReminders,endHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=>i+1).filter(i=>i>start).map(i=><option key={i} value={i}>{String(i%24).padStart(2,"0")}:00</option>)}</select></Field></div>
-        <div className="mt-4 rounded-xl bg-stone-50 p-3 text-[10px] leading-5 text-stone-500 dark:bg-[#17221a] dark:text-stone-400">Default window is 09:00–21:00 in your account time zone. You can change it or turn reminders off. No hourly alerts are sent during quiet hours.</div>
-        {account?.status === "approved" ? <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Background push notifications</p><p className="mt-1 text-[10px] text-stone-400">{pushEnabled ? "This device is subscribed." : "Enable once to receive reminders when LifeOS is closed."}</p></div><Button variant={pushEnabled ? "secondary" : "primary"} disabled={pushBusy} onClick={togglePush}>{pushBusy ? "Please wait…" : pushEnabled ? "Disable on this device" : <><BellRing size={13}/> Enable notifications</>}</Button></div> :
-          <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><p className="max-w-md text-[10px] leading-5 text-stone-400">Before approval, hourly nudges work while LifeOS is open. Allow device notifications to show a local alert at the top of the hour.</p><Button onClick={onEnableLocalNotifications}><BellRing size={13}/> Allow device alerts</Button></div>}
+        <h2 className="mb-4 text-sm font-extrabold text-stone-900 dark:text-stone-100">Standard hourly reminder</h2>
+        <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Gentle hourly reset</p><p className="mt-1 text-[10px] text-stone-400">One standard reminder between 09:00 and 21:00.</p></div><button onClick={toggleReminders} className={"relative h-6 w-11 rounded-full transition "+(remindersOn?"bg-[#517a55]":"bg-stone-300 dark:bg-[#4b574c]")} aria-label="Toggle hourly reminders"><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition "+(remindersOn?"left-6":"left-1")}/></button></div>
+        {account?.status==="approved"?<div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Background phone notifications</p><p className="mt-1 text-[10px] text-stone-400">{pushEnabled?"This device is subscribed.":"Enable once to get the standard alert when LifeOS is closed."}</p></div><Button variant={pushEnabled?"secondary":"primary"} disabled={pushBusy} onClick={togglePush}>{pushBusy?"Please wait…":pushEnabled?"Disable on this device":<><BellRing size={13}/> Enable notifications</>}</Button></div>:
+        <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><p className="max-w-md text-[10px] leading-5 text-stone-400">While signed out or waiting for approval, local reminders only run while LifeOS is open.</p><Button onClick={onEnableLocalNotifications}><BellRing size={13}/> Allow device alerts</Button></div>}
       </Panel>
       <Panel>
         <h2 className="mb-3 text-sm font-extrabold text-stone-900 dark:text-stone-100">Appearance & device</h2>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 py-3 dark:border-[#344137]"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Theme</p><p className="mt-1 text-[10px] text-stone-400">Follow your device or select a fixed mode.</p></div><select className={inputClass+" !w-32"} value={theme} onChange={event=>onTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 py-3 dark:border-[#344137]"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Install LifeOS</p><p className="mt-1 text-[10px] text-stone-400">Add it to your Home Screen for app-like use and push support.</p></div><Button onClick={onInstall}>Install guide</Button></div>
-        <div className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Sign out</p><p className="mt-1 text-[10px] text-stone-400">Your local data remains on this device.</p></div><Button variant="ghost" onClick={onLogout}><LogOut size={13}/> Sign out</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 py-3 dark:border-[#344137]"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Theme</p><p className="mt-1 text-[10px] text-stone-400">Follow your device or choose a fixed mode.</p></div><select className={inputClass+" !w-32"} value={theme} onChange={event=>onTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 py-3 dark:border-[#344137]"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Install LifeOS</p><p className="mt-1 text-[10px] text-stone-400">Add to Home Screen for app-like use and push support.</p></div><Button onClick={onInstall}>Install guide</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Sign out</p><p className="mt-1 text-[10px] text-stone-400">Your local data remains saved on this device.</p></div><Button variant="ghost" onClick={onLogout}><LogOut size={13}/> Sign out</Button></div>
       </Panel>
       <Panel>
         <h2 className="mb-2 text-sm font-extrabold text-stone-900 dark:text-stone-100">Backup & privacy</h2>
-        <p className="text-[11px] leading-5 text-stone-500 dark:text-stone-400">Your activity is saved locally first. After approval, it syncs to a workspace scoped to your account ID. Sign out does not delete local data. Export backups regularly and do not save passwords or banking credentials in notes.</p>
-        <div className="mt-4 flex flex-wrap gap-2"><Button onClick={onExport}><Download size={13}/> Export backup</Button><Button onClick={onImport}><Upload size={13}/> Import backup</Button><Button variant="danger" onClick={onClear}><Trash2 size={13}/> Clear local data</Button></div>
+        <p className="text-[11px] leading-5 text-stone-500 dark:text-stone-400">Your data stays available to view after a free trial ends. Export backups before changing devices. Signing out does not delete the cloud account.</p>
+        <div className="mt-4 flex flex-wrap gap-2"><Button onClick={onExport}><Download size={13}/> Export backup</Button><Button onClick={onImport} disabled={!canTrack}><Upload size={13}/> Import backup</Button><Button variant="danger" onClick={onClear}><Trash2 size={13}/> Clear local data</Button></div>
       </Panel>
     </div>
   </>;
