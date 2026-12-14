@@ -566,7 +566,6 @@ export default function App() {
         const key=accountStorageKey(response.user);
         const accountData=loadWorkspace(key);
         const guestData=loadWorkspace(GUEST_DATA_KEY);
-        const hasAccountData=Boolean(localStorage.getItem(key));
         const shouldMergeGuest=hasWorkspaceActivity(guestData)&&window.confirm(
           "This browser has guest-mode activity. Would you like to add that local activity to " +
           response.user.publicId + "? Choose Cancel to keep it separate."
@@ -575,6 +574,7 @@ export default function App() {
         setLocalStorageKey(key);
         setData(nextData);
         localStorage.setItem(key,JSON.stringify(nextData));
+        if(shouldMergeGuest)localStorage.setItem(GUEST_DATA_KEY,JSON.stringify(normalizeWorkspace(EMPTY)));
       }else{
         setLocalStorageKey(GUEST_DATA_KEY);
         setData(loadWorkspace(GUEST_DATA_KEY));
@@ -642,6 +642,21 @@ export default function App() {
   },[isApproved,account?.preferences,localReminders,pushEnabled]);
 
   useEffect(()=>{
+    if(account?.status!=="pending"||!auth.serverAvailable)return;
+    let active=true;
+    const refreshApproval=async()=>{
+      try{
+        const response=await apiRequest("/api/auth/me");
+        if(active&&response.authenticated&&response.user){
+          setAuth(previous=>({...previous,user:response.user,serverAvailable:true}));
+        }
+      }catch{}
+    };
+    const interval=window.setInterval(refreshApproval,60000);
+    return()=>{active=false;window.clearInterval(interval);};
+  },[account?.id,account?.status,auth.serverAvailable]);
+
+  useEffect(()=>{
     if(!isApproved)return;
     navigator.serviceWorker?.ready.then(registration=>registration.pushManager?.getSubscription()).then(subscription=>setPushEnabled(Boolean(subscription))).catch(()=>setPushEnabled(false));
   },[isApproved]);
@@ -699,6 +714,7 @@ export default function App() {
     );
     const nextData=shouldMergeGuest?mergeLocalWorkspaces(accountData,guestData):accountData;
     localStorage.setItem(key,JSON.stringify(nextData));
+    if(shouldMergeGuest)localStorage.setItem(GUEST_DATA_KEY,JSON.stringify(normalizeWorkspace(EMPTY)));
     setLocalStorageKey(key);
     setData(nextData);
     setAuth({loading:false,serverAvailable:true,user});
