@@ -459,7 +459,7 @@ function AdminPage({ requests, loading, error, onRefresh, onDecision }) {
     </Panel>
   </>;
 }
-function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onDisablePush, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear }) {
+function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onEnableLocalNotifications, onDisablePush, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear }) {
   const preferences = account?.preferences || {};
   const start = account?.status === "approved" ? preferences.reminderStartHour ?? 9 : localReminders.startHour;
   const end = account?.status === "approved" ? preferences.reminderEndHour ?? 21 : localReminders.endHour;
@@ -495,7 +495,7 @@ function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminder
         <div className="mt-4 grid grid-cols-2 gap-3"><Field label="Start hour"><select className={inputClass} value={start} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderStartHour:Number(event.target.value)}) : onLocalReminders({...localReminders,startHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=>i).filter(i=>i<end).map(i=><option key={i} value={i}>{String(i).padStart(2,"0")}:00</option>)}</select></Field><Field label="End hour"><select className={inputClass} value={end} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderEndHour:Number(event.target.value)}) : onLocalReminders({...localReminders,endHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=>i+1).filter(i=>i>start).map(i=><option key={i} value={i}>{String(i%24).padStart(2,"0")}:00</option>)}</select></Field></div>
         <div className="mt-4 rounded-xl bg-stone-50 p-3 text-[10px] leading-5 text-stone-500 dark:bg-[#17221a] dark:text-stone-400">Default window is 09:00–21:00 in your account time zone. You can change it or turn reminders off. No hourly alerts are sent during quiet hours.</div>
         {account?.status === "approved" ? <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Background push notifications</p><p className="mt-1 text-[10px] text-stone-400">{pushEnabled ? "This device is subscribed." : "Enable once to receive reminders when LifeOS is closed."}</p></div><Button variant={pushEnabled ? "secondary" : "primary"} disabled={pushBusy} onClick={togglePush}>{pushBusy ? "Please wait…" : pushEnabled ? "Disable on this device" : <><BellRing size={13}/> Enable notifications</>}</Button></div> :
-          <p className="mt-4 border-t border-stone-100 pt-4 text-[10px] leading-5 text-stone-400 dark:border-[#344137]">While your ID is pending or you are offline, local hourly nudges work only while this app is open. Background push alerts unlock after approval.</p>}
+          <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><p className="max-w-md text-[10px] leading-5 text-stone-400">Before approval, hourly nudges work while LifeOS is open. Allow device notifications to show a local alert at the top of the hour.</p><Button onClick={onEnableLocalNotifications}><BellRing size={13}/> Allow device alerts</Button></div>}
       </Panel>
       <Panel>
         <h2 className="mb-3 text-sm font-extrabold text-stone-900 dark:text-stone-100">Appearance & device</h2>
@@ -616,20 +616,30 @@ export default function App() {
   },[data,isApproved]);
 
   useEffect(()=>{
-    if(isApproved||!localReminders.enabled)return;
+    const preferences=isApproved?account?.preferences||{}:localReminders;
+    const enabled=isApproved?preferences.hourlyReminders!==false:localReminders.enabled;
+    if(!enabled||(isApproved&&pushEnabled))return;
+    const timeZone=isApproved?(preferences.timeZone||"Asia/Kolkata"):(Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata");
+    const startHour=isApproved?(preferences.reminderStartHour??9):localReminders.startHour;
+    const endHour=isApproved?(preferences.reminderEndHour??21):localReminders.endHour;
     const check=()=>{
       if(document.visibilityState!=="visible")return;
-      const now=new Date();const hour=now.getHours();const minute=now.getMinutes();
-      if(minute!==0||hour<localReminders.startHour||hour>=localReminders.endHour)return;
-      const key=TODAY()+"-"+String(hour).padStart(2,"0");
-      if(lastLocalReminder.current===key)return;
-      lastLocalReminder.current=key;notify("Hourly reset: pause, hydrate, and choose your next meaningful step.");
+      let values;
+      try{
+        const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+        values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+      }catch{return;}
+      const hour=Number(values.hour);const minute=Number(values.minute);
+      if(minute!==0||hour<startHour||hour>=endHour)return;
+      const key=values.year+"-"+values.month+"-"+values.day+"-"+String(hour).padStart(2,"0");
+      try{if(localStorage.getItem(LOCAL_REMINDERS_KEY+":last")===key)return;localStorage.setItem(LOCAL_REMINDERS_KEY+":last",key);}catch{}
+      notify("Hourly reset: pause, hydrate, and choose your next meaningful step.");
       if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker?.controller){
         navigator.serviceWorker.ready.then(reg=>reg.showNotification("LifeOS · Hourly reset",{body:"Ek minute pause lo. Next meaningful step choose karo.",icon:"/icon.svg",tag:"local-hourly-reset"})).catch(()=>{});
       }
     };
     check();const interval=window.setInterval(check,20000);return()=>window.clearInterval(interval);
-  },[isApproved,localReminders]);
+  },[isApproved,account?.preferences,localReminders,pushEnabled]);
 
   useEffect(()=>{
     if(!isApproved)return;
@@ -730,6 +740,14 @@ export default function App() {
       notify("Reminder settings saved.");
     }catch(error){notify(error.message);}
   }
+  async function enableLocalNotifications(){
+    if(!("Notification" in window)){notify("This browser does not support notifications.");return;}
+    const isStandalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+    if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!isStandalone){notify("On iPhone, first add LifeOS to the Home Screen, then allow notifications.");return;}
+    const permission=await Notification.requestPermission();
+    if(permission==="granted")notify("Device alerts are allowed. Keep LifeOS open for local hourly nudges until your ID is approved.");
+    else notify("Notification permission was not granted.");
+  }
   async function enablePush(){
     if(!isApproved){notify("Background notifications unlock after your ID is approved.");return;}
     const isStandalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
@@ -794,7 +812,7 @@ export default function App() {
         {view==="goals"&&<GoalsPage goals={renderedGoals} onCreate={()=>setGoalModal({})} onEdit={goal=>setGoalModal({...goal})} onDelete={deleteGoal} onProgress={progressGoal}/>}
         {view==="today"&&<TodayPage tasks={renderedTasks} habits={renderedHabits} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} onAddHabit={addHabit} onToggleHabit={toggleHabit} onDeleteHabit={deleteHabit}/>}
         {view==="notes"&&<NotesPage notes={renderedNotes} onCreate={()=>setNoteModal(true)} onDelete={deleteNote}/>}
-        {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onDisablePush={disablePush} pushEnabled={pushEnabled} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences} onExport={exportBackup} onImport={()=>document.getElementById("lifeos-import")?.click()} onClear={clearLocalData}/>}
+        {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onEnableLocalNotifications={enableLocalNotifications} onDisablePush={disablePush} pushEnabled={pushEnabled} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences} onExport={exportBackup} onImport={()=>document.getElementById("lifeos-import")?.click()} onClear={clearLocalData}/>}
         {view==="admin"&&isAdmin&&<AdminPage requests={adminRequests} loading={adminLoading} error={adminError} onRefresh={loadAdminRequests} onDecision={decideRequest}/>}
         {view==="admin"&&!isAdmin&&<EmptyState icon={ShieldCheck} title="Admin access only" detail="This section is available only to the single configured LifeOS administrator."/>}
         <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-4 text-[9px] text-stone-400 dark:border-[#303b31]"><span>LifeOS · One day at a time</span><span>{isApproved?"Private cloud account":"Local-first workspace"} · Your data, your pace</span></div>
