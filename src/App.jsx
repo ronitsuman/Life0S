@@ -931,12 +931,13 @@ export default function App() {
   function notify(message){
     setToast(message);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(""),3000);
   }
+  function requireTracking(){if(canTrack)return true;setUpgradeOpen(true);return false;}
   function navigate(next){if(next==="admin"&&!isAdmin)return;setView(next);setMobileMenu(false);window.scrollTo({top:0,behavior:"smooth"});}
   function updateCollection(collection,callback){setData(previous=>({...previous,[collection]:callback(previous[collection])}));}
-  function addTask(text){updateCollection("tasks",items=>[...items,stamp({id:uid(),text:text.trim(),date:TODAY(),done:false})]);notify("Action added.");}
-  function toggleTask(id){updateCollection("tasks",items=>items.map(item=>item.id===id?stamp({...item,done:!item.done}):item));}
-  function deleteTask(id){updateCollection("tasks",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
-  function saveGoal(form){
+  function addTask(text){if(!requireTracking())return;updateCollection("tasks",items=>[...items,stamp({id:uid(),text:text.trim(),date:TODAY(),done:false})]);notify("Action added.");}
+  function toggleTask(id){if(!requireTracking())return;updateCollection("tasks",items=>items.map(item=>item.id===id?stamp({...item,done:!item.done}):item));}
+  function deleteTask(id){if(!requireTracking())return;updateCollection("tasks",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
+  function saveGoal(form){if(!requireTracking())return;
     const id=form.id||uid();
     updateCollection("goals",items=>{
       const existing=items.find(item=>item.id===id);
@@ -945,24 +946,24 @@ export default function App() {
     });
     setGoalModal(null);notify(form.id?"Goal updated.":"Goal saved.");
   }
-  function progressGoal(id){
+  function progressGoal(id){if(!requireTracking())return;
     updateCollection("goals",items=>items.map(item=>{
       if(item.id!==id)return item;const progress=Math.min(100,(Number(item.progress)||0)+10);
       return stamp({...item,progress,done:progress>=100});
     }));
     notify("Progress updated.");
   }
-  function deleteGoal(id){if(!window.confirm("Delete this goal?"))return;updateCollection("goals",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
-  function addHabit(name){updateCollection("habits",items=>[...items,stamp({id:uid(),name:name.trim(),completedOn:""})]);notify("Habit added.");}
-  function toggleHabit(id){updateCollection("habits",items=>items.map(item=>item.id===id?stamp({...item,completedOn:item.completedOn===TODAY()?"":TODAY()}):item));}
-  function deleteHabit(id){updateCollection("habits",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
-  function saveNote(note){updateCollection("notes",items=>[stamp({...note,id:uid()}),...items]);setNoteModal(false);notify("Note saved.");}
-  function deleteNote(id){if(!window.confirm("Delete this note?"))return;updateCollection("notes",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
-  function startChallenge(){
+  function deleteGoal(id){if(!requireTracking())return;if(!window.confirm("Delete this goal?"))return;updateCollection("goals",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
+  function addHabit(name){if(!requireTracking())return;updateCollection("habits",items=>[...items,stamp({id:uid(),name:name.trim(),completedOn:""})]);notify("Habit added.");}
+  function toggleHabit(id){if(!requireTracking())return;updateCollection("habits",items=>items.map(item=>item.id===id?stamp({...item,completedOn:item.completedOn===TODAY()?"":TODAY()}):item));}
+  function deleteHabit(id){if(!requireTracking())return;updateCollection("habits",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
+  function saveNote(note){if(!requireTracking())return;updateCollection("notes",items=>[stamp({...note,id:uid()}),...items]);setNoteModal(false);notify("Note saved.");}
+  function deleteNote(id){if(!requireTracking())return;if(!window.confirm("Delete this note?"))return;updateCollection("notes",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
+  function startChallenge(){if(!requireTracking())return;
     if(data.challenge.startedAt&&!window.confirm("Start a fresh 35-day journey? Your previous workspace check-ins will be replaced."))return;
     setData(previous=>({...previous,challenge:{startedAt:TODAY(),checkedDays:[],updatedAt:Date.now()}}));notify("Your 35-day journey has started. Day 1 begins now.");
   }
-  function checkinChallenge(){
+  function checkinChallenge(){if(!requireTracking())return;
     setData(previous=>({...previous,challenge:{...previous.challenge,checkedDays:[...new Set([...(previous.challenge.checkedDays||[]),TODAY()])],updatedAt:Date.now()}}));
     notify("You showed up today. That counts.");
   }
@@ -1054,7 +1055,7 @@ export default function App() {
     const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));
     const anchor=document.createElement("a");anchor.href=url;anchor.download="lifeos-backup-"+TODAY()+".json";anchor.click();URL.revokeObjectURL(url);notify("Backup downloaded.");
   }
-  function importBackup(event){
+  function importBackup(event){if(!requireTracking()){event.target.value="";return;}
     const file=event.target.files?.[0];if(!file)return;
     const reader=new FileReader();
     reader.onload=()=>{
