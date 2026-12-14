@@ -139,7 +139,7 @@ function Topbar({ view, theme, onThemeToggle, onNavigate, onMenu }) {
       <div className="flex items-center gap-2 sm:gap-4">
         <span className="hidden text-[11px] text-stone-400 sm:inline">{formatDate()}</span>
         <button onClick={onThemeToggle} aria-label="Toggle colour theme" title="Toggle colour theme" className="grid h-9 w-9 place-items-center rounded-xl border border-stone-200 bg-white text-stone-600 transition hover:border-stone-300 dark:border-[#354238] dark:bg-[#202a22] dark:text-stone-200">
-          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          {document.documentElement.classList.contains("dark") ? <Sun size={16} /> : <Moon size={16} />}
         </button>
         <button onClick={() => onNavigate("settings")} className="grid h-8 w-8 place-items-center rounded-full bg-[#dfe9d9] text-[11px] font-bold text-[#49674d] dark:bg-[#364a37] dark:text-[#c7dabe]">Y</button>
       </div>
@@ -445,7 +445,7 @@ export default function App() {
     <div className="min-h-screen bg-[#f6f7f4] text-stone-900 dark:bg-[#171e18] dark:text-stone-100">
       <Sidebar view={view} onNavigate={navigate} activeGoals={activeGoals} completedToday={tasksToday.filter((task) => task.done).length} />
       <div className="min-h-screen lg:pl-[252px]">
-        <Topbar view={view} theme={theme} onThemeToggle={() => setTheme((prev) => prev === "dark" ? "light" : "dark")} onNavigate={navigate} onMenu={() => setMobileMenu((prev) => !prev)} />
+        <Topbar view={view} theme={theme} onThemeToggle={() => setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark")} onNavigate={navigate} onMenu={() => setMobileMenu((prev) => !prev)} />
         {mobileMenu && <div className="fixed inset-0 z-40 bg-stone-950/40 lg:hidden" onClick={() => setMobileMenu(false)}><aside className="h-full w-[min(82vw,290px)] bg-white p-5 dark:bg-[#1c251e]" onClick={(e) => e.stopPropagation()}><div className="mb-7 flex items-center justify-between"><strong className="text-lg">LifeOS</strong><button onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={19} /></button></div>{[...NAVIGATION, { id: "settings", label: "Settings", icon: Settings2 }].map(({ id, label, icon: Icon }) => <button key={id} onClick={() => navigate(id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-[#29352b]"><Icon size={18} />{label}</button>)}</aside></div>}
         <main className="mx-auto max-w-[1320px] px-4 pb-28 pt-7 sm:px-7 sm:pt-9 lg:px-10 lg:pb-12">
           {view === "home" && <Dashboard data={data} onNavigate={navigate} onAddGoal={() => setGoalModal({})} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} />}
