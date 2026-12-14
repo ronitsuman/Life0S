@@ -43,7 +43,7 @@ export function requireTrackingAccess(req, res, next) {
     return res.status(402).json({
       error: "Your 5-day free tracking period has ended. Activate Premium to continue tracking and customising reminders.",
       code: "SUBSCRIPTION_REQUIRED",
-      entitlements: { canTrack: false, readOnly: true, historyDays: 5 }
+      entitlements: { canTrack: false, readOnly: true, freeTrialDays: 5 }
     });
   }
   return next();
