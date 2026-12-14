@@ -656,10 +656,12 @@ function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminder
   const remindersOn = account?.status === "approved" ? preferences.hourlyReminders !== false : localReminders.enabled;
   const [pushBusy,setPushBusy]=useState(false);
   async function toggleReminders() {
+    if(!canTrack){onUpgrade();return;}
     if(account?.status==="approved") await onUpdatePreferences({hourlyReminders:!remindersOn});
     else onLocalReminders({...localReminders,enabled:!remindersOn});
   }
   async function togglePush() {
+    if(!canTrack){onUpgrade();return;}
     setPushBusy(true);
     try { if(pushEnabled) await onDisablePush(); else await onEnablePush(); }
     finally { setPushBusy(false); }
@@ -683,9 +685,9 @@ function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminder
       </Panel>}
       <Panel>
         <h2 className="mb-4 text-sm font-extrabold text-stone-900 dark:text-stone-100">Standard hourly reminder</h2>
-        <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Gentle hourly reset</p><p className="mt-1 text-[10px] text-stone-400">One standard reminder between 09:00 and 21:00.</p></div><button onClick={toggleReminders} className={"relative h-6 w-11 rounded-full transition "+(remindersOn?"bg-[#517a55]":"bg-stone-300 dark:bg-[#4b574c]")} aria-label="Toggle hourly reminders"><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition "+(remindersOn?"left-6":"left-1")}/></button></div>
-        {account?.status==="approved"?<div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Background phone notifications</p><p className="mt-1 text-[10px] text-stone-400">{pushEnabled?"This device is subscribed.":"Enable once to get the standard alert when LifeOS is closed."}</p></div><Button variant={pushEnabled?"secondary":"primary"} disabled={pushBusy} onClick={togglePush}>{pushBusy?"Please wait…":pushEnabled?"Disable on this device":<><BellRing size={13}/> Enable notifications</>}</Button></div>:
-        <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><p className="max-w-md text-[10px] leading-5 text-stone-400">While signed out or waiting for approval, local reminders only run while LifeOS is open.</p><Button onClick={onEnableLocalNotifications}><BellRing size={13}/> Allow device alerts</Button></div>}
+        <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Gentle hourly reset</p><p className="mt-1 text-[10px] text-stone-400">One standard reminder between 09:00 and 21:00.</p></div><button onClick={toggleReminders} disabled={!canTrack} className={"relative h-6 w-11 rounded-full transition disabled:opacity-40 "+(remindersOn?"bg-[#517a55]":"bg-stone-300 dark:bg-[#4b574c]")} aria-label="Toggle hourly reminders"><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition "+(remindersOn?"left-6":"left-1")}/></button></div>
+        {account?.status==="approved"?<div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Background phone notifications</p><p className="mt-1 text-[10px] text-stone-400">{pushEnabled?"This device is subscribed.":"Enable once to get the standard alert when LifeOS is closed."}</p></div><Button variant={pushEnabled?"secondary":"primary"} disabled={pushBusy||!canTrack} onClick={togglePush}>{pushBusy?"Please wait…":pushEnabled?"Disable on this device":<><BellRing size={13}/> Enable notifications</>}</Button></div>:
+        <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><p className="max-w-md text-[10px] leading-5 text-stone-400">While signed out or waiting for approval, local reminders only run while LifeOS is open.</p><Button onClick={onEnableLocalNotifications} disabled={!canTrack}><BellRing size={13}/> Allow device alerts</Button></div>}
       </Panel>
       <Panel>
         <h2 className="mb-3 text-sm font-extrabold text-stone-900 dark:text-stone-100">Appearance & device</h2>
