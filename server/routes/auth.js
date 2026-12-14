@@ -27,7 +27,7 @@ const reminderSchema=z.object({
  title:z.string().trim().min(1).max(80),
  message:z.string().trim().max(240).default(""),
  enabled:z.boolean().default(true),
- intervalMinutes:z.number().int().min(5).max(10080),
+ intervalMinutes:z.number().int().min(5).max(720),
  startTime:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
  endTime:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
  daysOfWeek:z.array(z.number().int().min(0).max(6)).min(1).max(7),
