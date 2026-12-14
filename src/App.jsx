@@ -1,465 +1,758 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, Bell, BookOpen,
-  BriefcaseBusiness, CalendarDays, Check, CheckCheck, ChevronDown,
-  ChevronRight, CircleHelp, Clock3, Cloud, Dumbbell, LayoutDashboard,
-  ListChecks, Menu, Moon, MoreHorizontal, Plus, Search, Settings2,
-  Sparkles, StickyNote, Sun, Target, Trash2, Upload, Wallet, X, Zap
+  Activity, AlertCircle, ArrowRight, Award, Bell, BellRing, CalendarDays,
+  Check, CheckCircle2, ChevronDown, ChevronRight, Circle, Clock3, Cloud,
+  CloudOff, CloudUpload, Database, Download, Dumbbell, Flame, Goal,
+  LayoutDashboard, ListChecks, LockKeyhole, LogIn, LogOut, Mail, Menu,
+  Moon, Pencil, Plus, RefreshCw, ShieldCheck, Sparkles, StickyNote, Sun,
+  Target, Trash2, Upload, UserRound, Users, Wallet, X, Zap
 } from "lucide-react";
+import { apiRequest } from "./api.js";
 
-const STORAGE_KEY = "lifeos-data-v2";
+const DATA_KEY = "lifeos-local-v3";
+const OLD_DATA_KEY = "lifeos-data-v2";
+const THEME_KEY = "lifeos-theme-v1";
+const LOCAL_REMINDERS_KEY = "lifeos-local-reminders-v1";
 const TODAY = () => {
   const date = new Date();
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+  return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
 };
-const makeId = () => globalThis.crypto?.randomUUID?.() ?? `life-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-const emptyData = { goals: [], tasks: [], habits: [], notes: [] };
+const uid = () => globalThis.crypto?.randomUUID?.() || ("life-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+const EMPTY = { goals: [], tasks: [], habits: [], notes: [], challenge: { startedAt: null, checkedDays: [], updatedAt: 0 } };
 const AREAS = [
-  { label: "Career", icon: BriefcaseBusiness, color: "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" },
-  { label: "Health", icon: Dumbbell, color: "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300" },
-  { label: "Business", icon: Activity, color: "bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300" },
-  { label: "Finance", icon: Wallet, color: "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300" },
-  { label: "Learning", icon: BookOpen, color: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300" },
-  { label: "Personal", icon: Sparkles, color: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" },
+  { label: "Career", icon: Activity, tone: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300" },
+  { label: "Health", icon: Dumbbell, tone: "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300" },
+  { label: "Business", icon: Target, tone: "bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300" },
+  { label: "Finance", icon: Wallet, tone: "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300" },
+  { label: "Learning", icon: Zap, tone: "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300" },
+  { label: "Personal", icon: Sparkles, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" }
 ];
-const NAVIGATION = [
-  { id: "home", label: "Overview", icon: LayoutDashboard },
-  { id: "goals", label: "My goals", icon: Target },
-  { id: "today", label: "Daily actions", icon: ListChecks },
-  { id: "notes", label: "Notes", icon: StickyNote },
+const MAIN_NAV = [
+  { id: "home", label: "Overview", short: "Home", icon: LayoutDashboard },
+  { id: "goals", label: "My goals", short: "Goals", icon: Target },
+  { id: "today", label: "Daily actions", short: "Today", icon: ListChecks },
+  { id: "notes", label: "Notes", short: "Notes", icon: StickyNote },
+  { id: "settings", label: "Settings", short: "More", icon: Bell }
 ];
-const formatDate = (date = new Date(), options = { weekday: "long", day: "numeric", month: "long" }) =>
-  new Intl.DateTimeFormat("en-IN", options).format(date);
-const formatTarget = (value) => value
-  ? formatDate(new Date(`${value}T00:00:00`), { day: "numeric", month: "short", year: "numeric" })
-  : "No target date";
-const safeLoad = () => {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    return {
-      ...emptyData,
-      goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-      habits: Array.isArray(parsed.habits) ? parsed.habits : [],
-      notes: Array.isArray(parsed.notes) ? parsed.notes : [],
-      theme: ["system", "light", "dark"].includes(parsed.theme) ? parsed.theme : "system",
-    };
-  } catch {
-    return { ...emptyData, theme: "system" };
+const WEEK_THEMES = [
+  "Awareness & direction", "Build your consistency", "Protect your focus",
+  "Energy & execution", "Own your next chapter"
+];
+
+function normalizeWorkspace(value) {
+  const data = value && typeof value === "object" ? value : {};
+  const clean = { ...EMPTY };
+  for (const name of ["goals", "tasks", "habits", "notes"]) {
+    clean[name] = Array.isArray(data[name]) ? data[name].map(item => ({
+      ...item,
+      id: item.id || uid(),
+      updatedAt: Number(item.updatedAt) || 0,
+      deletedAt: Number(item.deletedAt) || null
+    })) : [];
   }
-};
-
-function Button({ children, variant = "secondary", className = "", ...props }) {
-  const base = "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50";
-  const styles = {
-    primary: "bg-[#49674d] text-white shadow-sm hover:bg-[#3c5740] dark:bg-[#9fbd9e] dark:text-[#142216] dark:hover:bg-[#b0c9ad]",
-    secondary: "border border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 dark:border-[#354238] dark:bg-[#202a22] dark:text-stone-200 dark:hover:bg-[#29352b]",
-    ghost: "text-stone-500 hover:bg-stone-100 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-[#29352b] dark:hover:text-stone-100",
-    danger: "bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300",
+  const challenge = data.challenge && typeof data.challenge === "object" ? data.challenge : {};
+  clean.challenge = {
+    startedAt: typeof challenge.startedAt === "string" ? challenge.startedAt : null,
+    checkedDays: Array.isArray(challenge.checkedDays) ? [...new Set(challenge.checkedDays)] : [],
+    updatedAt: Number(challenge.updatedAt) || 0
   };
-  return <button className={`${base} ${styles[variant]} ${className}`} {...props}>{children}</button>;
+  return clean;
 }
 
-function SectionHeading({ eyebrow, title, description, action }) {
-  return (
-    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#648168] dark:text-[#a8c3a5]">{eyebrow}</p>
-        <h1 className="font-[Manrope,Inter,ui-sans-serif] text-3xl font-extrabold tracking-[-.055em] text-stone-900 dark:text-stone-50 sm:text-[34px]">{title}</h1>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-stone-500 dark:text-stone-400">{description}</p>
-      </div>
-      {action}
+function loadWorkspace() {
+  try {
+    const current = localStorage.getItem(DATA_KEY);
+    if (current) return normalizeWorkspace(JSON.parse(current));
+    const old = localStorage.getItem(OLD_DATA_KEY);
+    if (old) {
+      const migrated = normalizeWorkspace(JSON.parse(old));
+      localStorage.setItem(DATA_KEY, JSON.stringify(migrated));
+      return migrated;
+    }
+  } catch (error) {
+    console.warn("LifeOS local data could not be read.", error);
+  }
+  return normalizeWorkspace(EMPTY);
+}
+
+function localDateLabel(value) {
+  if (!value) return "No target date";
+  const date = new Date(value + "T00:00:00");
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(date);
+}
+function dateOrdinal(value) {
+  if (!value) return 0;
+  const parts = value.split("-").map(Number);
+  return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+}
+function currentDayOfChallenge(challenge) {
+  if (!challenge?.startedAt) return 0;
+  return Math.max(1, Math.min(35, dateOrdinal(TODAY()) - dateOrdinal(challenge.startedAt) + 1));
+}
+function visible(items) {
+  return items.filter(item => !item.deletedAt);
+}
+function stamp(item) {
+  return { ...item, updatedAt: Date.now(), deletedAt: null };
+}
+function Field({ label, children, hint }) {
+  return <label className="block min-w-0">
+    <span className="mb-1.5 block text-[11px] font-semibold text-stone-600 dark:text-stone-300">{label}</span>
+    {children}
+    {hint && <span className="mt-1.5 block text-[10px] leading-4 text-stone-400">{hint}</span>}
+  </label>;
+}
+const inputClass = "w-full rounded-xl border border-stone-200 bg-[#fbfcfa] px-3.5 py-3 text-xs text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-[#91aa8b] focus:bg-white dark:border-[#344137] dark:bg-[#17221a] dark:text-stone-100 dark:focus:border-[#829f81] dark:focus:bg-[#202d22]";
+function Button({ children, variant = "secondary", className = "", ...props }) {
+  const styles = {
+    primary: "bg-[#426b4b] text-white shadow-sm hover:bg-[#34583d] dark:bg-[#a9c99f] dark:text-[#162419] dark:hover:bg-[#bdd7b5]",
+    secondary: "border border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200 dark:hover:bg-[#2a392d]",
+    ghost: "text-stone-500 hover:bg-stone-100 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-[#2a392d] dark:hover:text-stone-100",
+    danger: "bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300"
+  };
+  return <button className={"inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 " + styles[variant] + " " + className} {...props}>{children}</button>;
+}
+function Heading({ eyebrow, title, description, action }) {
+  return <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p className="mb-2 text-[9px] font-extrabold uppercase tracking-[.22em] text-[#69876a] dark:text-[#aec9a6]">{eyebrow}</p>
+      <h1 className="text-[28px] font-extrabold leading-tight tracking-[-.055em] text-[#202a21] dark:text-stone-50 sm:text-[34px]">{title}</h1>
+      <p className="mt-2 max-w-xl text-xs leading-6 text-stone-500 dark:text-stone-400 sm:text-sm">{description}</p>
     </div>
-  );
+    {action}
+  </div>;
 }
-
-function ProgressBar({ value = 0 }) {
-  const percent = Math.max(0, Math.min(100, Number(value) || 0));
-  return (
-    <div className="h-1.5 overflow-hidden rounded-full bg-stone-100 dark:bg-[#303c32]">
-      <div className="h-full rounded-full bg-[#6f8c6f] transition-all duration-300 dark:bg-[#a4c29e]" style={{ width: `${percent}%` }} />
+function Progress({ value = 0, className = "" }) {
+  const safe = Math.max(0, Math.min(100, Number(value) || 0));
+  return <div className={"h-1.5 overflow-hidden rounded-full bg-stone-100 dark:bg-[#344137] " + className}><div className="h-full rounded-full bg-gradient-to-r from-[#6d946d] to-[#a2be8e] transition-all duration-500" style={{ width: safe + "%" }} /></div>;
+}
+function Panel({ children, className = "" }) {
+  return <section className={"rounded-[20px] border border-stone-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(36,52,37,.035)] dark:border-[#344137] dark:bg-[#1d2a20] sm:p-5 " + className}>{children}</section>;
+}
+function EmptyState({ icon: Icon = Sparkles, title, detail, action }) {
+  return <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed border-stone-200 bg-[#fafbf9] px-5 py-8 text-center dark:border-[#3b4a3d] dark:bg-[#17221a]">
+    <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-[#eaf1e7] text-[#557b59] dark:bg-[#2c3d2e] dark:text-[#b8d2b0]"><Icon size={18} /></span>
+    <h3 className="text-xs font-bold text-stone-800 dark:text-stone-100">{title}</h3>
+    <p className="mt-1 max-w-xs text-[11px] leading-5 text-stone-400">{detail}</p>
+    {action && <div className="mt-4">{action}</div>}
+  </div>;
+}
+function StatusPill({ kind, children }) {
+  const classes = {
+    cloud: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300",
+    pending: "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
+    local: "bg-stone-100 text-stone-600 dark:bg-[#303b32] dark:text-stone-300",
+    danger: "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+  };
+  return <span className={"inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-bold " + (classes[kind] || classes.local)}>{children}</span>;
+}
+function AppModal({ title, eyebrow, onClose, children, width = "max-w-lg" }) {
+  return <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#101710]/55 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <div role="dialog" aria-modal="true" aria-labelledby="lifeos-modal-title" className={"max-h-[94dvh] w-full overflow-y-auto rounded-t-[26px] border border-stone-200 bg-white p-5 shadow-2xl dark:border-[#39483b] dark:bg-[#1d2a20] sm:rounded-[24px] sm:p-6 " + width}>
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div><p className="text-[9px] font-extrabold tracking-[.22em] text-[#69876a] dark:text-[#aec9a6]">{eyebrow}</p><h2 id="lifeos-modal-title" className="mt-1.5 text-xl font-extrabold tracking-tight text-stone-900 dark:text-stone-50">{title}</h2></div>
+        <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-stone-100 text-stone-500 hover:bg-stone-200 dark:bg-[#2b392e] dark:text-stone-300"><X size={17} /></button>
+      </div>
+      {children}
     </div>
-  );
+  </div>;
 }
-
-function EmptyState({ icon: Icon = Sparkles, title, description, action }) {
-  return (
-    <div className="flex min-h-44 flex-col items-center justify-center rounded-2xl border border-dashed border-stone-200 bg-white/70 px-5 py-9 text-center dark:border-[#39463b] dark:bg-[#202a22]/60">
-      <span className="mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-[#edf3eb] text-[#58745b] dark:bg-[#2c3d2e] dark:text-[#b2c9ac]"><Icon size={20} /></span>
-      <h3 className="text-sm font-bold text-stone-800 dark:text-stone-100">{title}</h3>
-      <p className="mt-1 max-w-xs text-xs leading-5 text-stone-500 dark:text-stone-400">{description}</p>
-      {action && <div className="mt-4">{action}</div>}
+function Topbar({ view, account, syncStatus, onAccount, onTheme, theme, onMenu }) {
+  const labels = { home: "Overview", goals: "My goals", today: "Daily actions", notes: "Notes", settings: "Settings", admin: "Admin requests" };
+  return <header className="safe-top sticky top-0 z-30 flex h-[66px] items-center justify-between border-b border-stone-200/80 bg-[#f4f7f1]/90 px-4 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#172019]/90 sm:px-7 lg:px-10">
+    <div className="flex min-w-0 items-center gap-3">
+      <button onClick={onMenu} className="grid h-9 w-9 place-items-center rounded-xl border border-stone-200 bg-white text-stone-600 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200 lg:hidden" aria-label="Open menu"><Menu size={17} /></button>
+      <div className="flex min-w-0 items-center gap-2 text-xs"><span className="hidden text-stone-400 sm:inline">LifeOS</span><ChevronRight size={13} className="hidden text-stone-300 sm:block" /><strong className="truncate text-stone-800 dark:text-stone-100">{labels[view] || "Overview"}</strong></div>
     </div>
-  );
-}
-
-function Sidebar({ view, onNavigate, completedToday, activeGoals }) {
-  return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col border-r border-stone-200/80 bg-white px-5 py-7 dark:border-[#303b31] dark:bg-[#1c251e] lg:flex">
-      <a href="#home" onClick={(e) => { e.preventDefault(); onNavigate("home"); }} className="mb-12 flex items-center gap-3 px-2">
-        <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-[#49674d] text-xl font-black text-white shadow-sm">L</span>
-        <span><strong className="block text-lg font-extrabold tracking-tight text-stone-900 dark:text-stone-50">LifeOS</strong><small className="mt-0.5 block text-[8px] font-bold tracking-[.2em] text-stone-400">YOUR PERSONAL SPACE</small></span>
-      </a>
-      <p className="mb-3 px-3 text-[9px] font-bold tracking-[.2em] text-stone-400">WORKSPACE</p>
-      <nav className="space-y-1">
-        {NAVIGATION.map(({ id, label, icon: Icon }) => (
-          <button key={id} onClick={() => onNavigate(id)} className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[13px] font-semibold transition ${view === id ? "bg-[#edf3eb] text-[#405e43] dark:bg-[#2b3b2d] dark:text-[#c2d7bc]" : "text-stone-500 hover:bg-stone-50 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-[#263128] dark:hover:text-stone-100"}`}>
-            <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
-            {id === "goals" && <span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-[10px] text-stone-500 dark:bg-[#1b251d]">{activeGoals}</span>}
-            {id === "today" && <span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-[10px] text-stone-500 dark:bg-[#1b251d]">{completedToday}</span>}
-          </button>
-        ))}
-      </nav>
-      <div className="mt-auto">
-        <div className="mb-5 rounded-2xl bg-[#f0f4ed] p-4 dark:bg-[#29372b]">
-          <Sparkles size={17} className="mb-3 text-[#607e61]" />
-          <p className="text-[12px] font-semibold leading-5 text-[#344c36] dark:text-[#d2e0ce]">Small steps, taken daily, create a different life.</p>
-          <p className="mt-3 text-[8px] font-bold tracking-[.18em] text-[#829780]">ONE DAY AT A TIME</p>
-        </div>
-        <button onClick={() => onNavigate("settings")} className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-[13px] font-semibold ${view === "settings" ? "bg-[#edf3eb] text-[#405e43] dark:bg-[#2b3b2d] dark:text-[#c2d7bc]" : "text-stone-500 hover:bg-stone-50 dark:text-stone-400 dark:hover:bg-[#263128]"}`}>
-          <Settings2 size={18} /><span>Settings & backup</span>
-        </button>
-        <div className="mt-4 flex items-center gap-3 border-t border-stone-100 px-2 pt-5 dark:border-[#303b31]">
-          <div className="grid h-9 w-9 place-items-center rounded-full bg-[#dfe9d9] text-xs font-bold text-[#49674d] dark:bg-[#364a37] dark:text-[#c7dabe]">Y</div>
-          <div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Your space</p><p className="mt-0.5 text-[10px] text-stone-400">Personal workspace</p></div>
-        </div>
+    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="hidden sm:block">
+        {syncStatus === "synced" ? <StatusPill kind="cloud"><Cloud size={11} /> Synced</StatusPill> :
+          syncStatus === "syncing" ? <StatusPill kind="pending"><RefreshCw size={11} className="animate-spin" /> Syncing</StatusPill> :
+          account?.status === "pending" ? <StatusPill kind="pending"><Clock3 size={11} /> Awaiting approval</StatusPill> :
+          <StatusPill kind="local"><CloudOff size={11} /> Local mode</StatusPill>}
       </div>
-    </aside>
-  );
+      <button onClick={onTheme} className="grid h-9 w-9 place-items-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:border-stone-300 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200" aria-label="Toggle theme">{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
+      <button onClick={onAccount} className="flex h-9 items-center gap-2 rounded-xl border border-stone-200 bg-white px-2.5 text-[10px] font-bold text-stone-600 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200 sm:px-3">
+        <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#dfead8] text-[10px] text-[#426b4b] dark:bg-[#344d37] dark:text-[#c8dec0]">{account?.role === "admin" ? "A" : account?.name?.slice(0, 1)?.toUpperCase() || "Y"}</span>
+        <span className="hidden max-w-24 truncate sm:inline">{account?.publicId || "Connect ID"}</span><ChevronDown size={12} />
+      </button>
+    </div>
+  </header>;
 }
-
-function Topbar({ view, theme, onThemeToggle, onNavigate, onMenu }) {
-  const current = [...NAVIGATION, { id: "settings", label: "Settings" }].find((item) => item.id === view)?.label || "Overview";
-  return (
-    <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-stone-200/80 bg-[#f6f7f4]/90 px-4 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#171e18]/90 sm:px-7 lg:px-10">
-      <div className="flex items-center gap-3">
-        <button onClick={onMenu} className="grid h-9 w-9 place-items-center rounded-xl border border-stone-200 bg-white text-stone-600 dark:border-[#354238] dark:bg-[#202a22] dark:text-stone-200 lg:hidden" aria-label="Open navigation"><Menu size={17} /></button>
-        <div className="flex items-center gap-2 text-xs"><span className="hidden text-stone-400 sm:inline">Workspace</span><ChevronRight size={13} className="hidden text-stone-300 sm:block" /><strong className="text-stone-800 dark:text-stone-100">{current}</strong></div>
-      </div>
-      <div className="flex items-center gap-2 sm:gap-4">
-        <span className="hidden text-[11px] text-stone-400 sm:inline">{formatDate()}</span>
-        <button onClick={onThemeToggle} aria-label="Toggle colour theme" title="Toggle colour theme" className="grid h-9 w-9 place-items-center rounded-xl border border-stone-200 bg-white text-stone-600 transition hover:border-stone-300 dark:border-[#354238] dark:bg-[#202a22] dark:text-stone-200">
-          {document.documentElement.classList.contains("dark") ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
-        <button onClick={() => onNavigate("settings")} className="grid h-8 w-8 place-items-center rounded-full bg-[#dfe9d9] text-[11px] font-bold text-[#49674d] dark:bg-[#364a37] dark:text-[#c7dabe]">Y</button>
-      </div>
-    </header>
-  );
-}
-
-function MobileNav({ view, onNavigate }) {
-  const items = [...NAVIGATION, { id: "settings", label: "More", icon: Settings2 }];
-  return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white/95 px-2 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c251e]/95 lg:hidden">
-      {items.map(({ id, label, icon: Icon }) => (
-        <button key={id} onClick={() => onNavigate(id)} className={`flex flex-col items-center gap-1 rounded-xl py-1.5 text-[9px] font-semibold ${view === id ? "text-[#49674d] dark:text-[#b8d0b1]" : "text-stone-400"}`}>
-          <Icon size={19} strokeWidth={view === id ? 2.3 : 1.7} /><span>{label === "Daily actions" ? "Today" : label}</span>
-        </button>
-      ))}
+function Sidebar({ view, account, onNavigate, onAccount }) {
+  const items = [...MAIN_NAV, ...(account?.role === "admin" ? [{ id: "admin", label: "Admin requests", icon: Users }] : [])];
+  return <aside className="fixed inset-y-0 left-0 z-20 hidden w-[252px] flex-col border-r border-stone-200/80 bg-white px-5 py-7 dark:border-[#303b31] dark:bg-[#1c281f] lg:flex">
+    <button onClick={() => onNavigate("home")} className="mb-10 flex items-center gap-3 px-2 text-left">
+      <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-[#426b4b] text-xl font-black text-white shadow-sm">L</span>
+      <span><strong className="block text-lg font-extrabold tracking-tight text-stone-900 dark:text-stone-50">LifeOS</strong><small className="mt-0.5 block text-[8px] font-extrabold tracking-[.2em] text-stone-400">YOUR PERSONAL SPACE</small></span>
+    </button>
+    <p className="mb-3 px-3 text-[9px] font-extrabold tracking-[.2em] text-stone-400">YOUR WORKSPACE</p>
+    <nav className="space-y-1">
+      {items.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={"flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[12px] font-bold transition " + (view === id ? "bg-[#eaf1e7] text-[#3e6244] dark:bg-[#2a3c2d] dark:text-[#c4dabb]" : "text-stone-500 hover:bg-stone-50 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-[#27352a] dark:hover:text-stone-100")}>
+        <Icon size={17} strokeWidth={1.9} /><span>{label}</span>
+        {id === "goals" && <span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-[9px] text-stone-400 dark:bg-[#1b261e]">{account?.status === "approved" ? "∞" : " "}</span>}
+      </button>)}
     </nav>
-  );
+    <div className="mt-auto">
+      <div className="mb-5 rounded-2xl bg-[#eef4e9] p-4 dark:bg-[#29392c]">
+        <Sparkles size={17} className="mb-3 text-[#648468]" />
+        <p className="text-[12px] font-bold leading-5 text-[#354e37] dark:text-[#d4e4ce]">You don't need a perfect day. Just a meaningful next step.</p>
+        <p className="mt-3 text-[8px] font-extrabold tracking-[.18em] text-[#849b80]">35 DAYS. ONE DAY AT A TIME.</p>
+      </div>
+      <button onClick={onAccount} className="flex w-full items-center gap-3 border-t border-stone-100 px-2 pt-4 text-left dark:border-[#303b31]">
+        <span className="grid h-9 w-9 place-items-center rounded-full bg-[#dfead8] text-xs font-extrabold text-[#426b4b] dark:bg-[#344d37] dark:text-[#c8dec0]">{account?.role === "admin" ? "A" : account?.name?.slice(0, 1)?.toUpperCase() || "Y"}</span>
+        <span className="min-w-0 flex-1"><strong className="block truncate text-[11px] text-stone-800 dark:text-stone-100">{account?.name || "Local workspace"}</strong><small className="mt-0.5 block truncate text-[9px] text-stone-400">{account?.publicId || "No account connected"}</small></span>
+        <ChevronRight size={14} className="text-stone-300" />
+      </button>
+    </div>
+  </aside>;
 }
-
-function Dashboard({ data, onNavigate, onAddGoal, onAddTask, onToggleTask, onDeleteTask }) {
-  const tasks = data.tasks.filter((task) => task.date === TODAY());
-  const completed = tasks.filter((task) => task.done).length;
-  const goals = data.goals.filter((goal) => !goal.done);
+function MobileNav({ view, account, onNavigate }) {
+  const items = [...MAIN_NAV.filter(item => item.id !== "settings"), { id: "settings", short: "More", icon: Bell }];
+  return <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white/95 px-2 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c281f]/95 lg:hidden">
+    {items.map(({ id, short, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={"flex flex-col items-center gap-1 rounded-xl py-1.5 text-[9px] font-bold " + (view === id ? "text-[#426b4b] dark:text-[#b9d3b0]" : "text-stone-400")}>
+      <Icon size={19} strokeWidth={view === id ? 2.4 : 1.7} /><span>{short}</span>
+    </button>)}
+    {account?.role === "admin" && <button onClick={() => onNavigate("admin")} className={"fixed right-3 top-[-48px] grid h-9 w-9 place-items-center rounded-full border border-stone-200 bg-white text-stone-500 shadow-sm dark:border-[#39483b] dark:bg-[#202c22]"} aria-label="Admin requests"><Users size={15} /></button>}
+  </nav>;
+}
+function ChallengeCard({ challenge, onStart, onCheckin }) {
+  const today = TODAY();
+  const day = currentDayOfChallenge(challenge);
+  const isStarted = Boolean(challenge.startedAt);
+  const isFinished = isStarted && dateOrdinal(today) - dateOrdinal(challenge.startedAt) >= 35;
+  const checked = challenge.checkedDays.includes(today);
+  const done = challenge.checkedDays.filter(dayValue => dateOrdinal(dayValue) >= dateOrdinal(challenge.startedAt || today) && dateOrdinal(dayValue) <= dateOrdinal(challenge.startedAt || today) + 34).length;
+  const percent = Math.round(done / 35 * 100);
+  const week = Math.min(4, Math.floor((Math.max(1, day) - 1) / 7));
+  return <section className="relative mb-5 overflow-hidden rounded-[24px] bg-[#203f2d] p-5 text-white shadow-[0_15px_40px_rgba(35,73,45,.15)] sm:p-7">
+    <div className="pointer-events-none absolute -right-14 -top-24 h-72 w-72 rounded-full border border-white/10 shadow-[0_0_0_30px_rgba(255,255,255,.025),0_0_0_68px_rgba(255,255,255,.02)]" />
+    <div className="relative z-10 grid gap-5 lg:grid-cols-[1fr_265px] lg:items-center">
+      <div>
+        <div className="mb-3 flex flex-wrap items-center gap-2"><span className="rounded-full bg-white/10 px-2.5 py-1 text-[9px] font-extrabold tracking-[.15em] text-[#d4e6ca]">YOUR 35-DAY RESET</span><span className="inline-flex items-center gap-1 text-[9px] text-[#c2d5c1]"><Flame size={12} /> Progress over perfection</span></div>
+        <h2 className="max-w-xl text-[23px] font-extrabold leading-tight tracking-[-.045em] sm:text-[28px]">{isFinished ? "You showed up for 35 days." : "Make the next 35 days count."}</h2>
+        <p className="mt-2 max-w-lg text-[11px] leading-5 text-[#c8d9c8] sm:text-xs">{isStarted ? "Day " + day + " of 35 · " + WEEK_THEMES[week] + ". A missed day is not a reason to quit. Start again with the next small action." : "One daily check-in. A few meaningful actions. A little more consistency than yesterday."}</p>
+        <div className="mt-5 max-w-md">
+          <div className="mb-2 flex items-center justify-between text-[10px]"><span className="text-[#c4d7c3]">{isStarted ? done + " of 35 check-ins complete" : "Your journey starts with one check-in"}</span><strong>{isStarted ? percent + "%" : "35 days"}</strong></div>
+          <div className="h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#c7dfaa] transition-all duration-500" style={{ width: (isStarted ? percent : 0) + "%" }} /></div>
+        </div>
+      </div>
+      <div className="relative z-10 rounded-2xl border border-white/10 bg-white/[.07] p-4 backdrop-blur-sm">
+        <div className="mb-3 flex items-center justify-between"><span className="text-[10px] font-bold text-[#d2e1cf]">TODAY'S PROMISE</span><CalendarDays size={15} className="text-[#b9d2b0]" /></div>
+        {isStarted ? <><div className="mb-3 flex items-end justify-between"><div><strong className="text-4xl font-extrabold tracking-tight">{day}<span className="text-base text-[#bfd1bd]">/35</span></strong><p className="mt-1 text-[9px] text-[#c6d7c5]">Day in your journey</p></div><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#d0e4b8] text-[#27462f]"><Award size={20} /></div></div>
+          <Button variant="primary" onClick={onCheckin} disabled={checked || isFinished} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]">{checked ? <><CheckCircle2 size={14} /> Today's check-in done</> : isFinished ? "Journey completed" : <><Check size={14} /> I showed up today</>}</Button>
+        </> : <><p className="mb-4 text-sm font-bold text-white">Start small. Stay honest. Keep going.</p><Button variant="primary" onClick={onStart} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]"><Zap size={14} /> Start my 35-day journey</Button></>}
+      </div>
+    </div>
+    {isStarted && <div className="relative z-10 mt-5 grid grid-cols-7 gap-1.5 sm:grid-cols-14 lg:grid-cols-35">
+      {Array.from({ length: 35 }, (_, index) => {
+        const date = challenge.startedAt ? new Date(dateOrdinal(challenge.startedAt) * 86400000 + index * 86400000).toISOString().slice(0, 10) : "";
+        const isDone = challenge.checkedDays.includes(date);
+        const isCurrent = index + 1 === day;
+        return <div key={index} title={"Day " + (index + 1) + (isDone ? " · complete" : "")} className={"grid h-7 place-items-center rounded-lg text-[9px] font-bold " + (isDone ? "bg-[#cfe5b5] text-[#23442d]" : isCurrent ? "border border-[#d1e5b9] bg-white/15 text-white" : "bg-white/[.08] text-[#b9cdb8]")}>{isDone ? <Check size={12} /> : index + 1}</div>;
+      })}
+    </div>}
+  </section>;
+}
+function TaskRow({ task, onToggle, onDelete }) {
+  return <div className="group flex items-center gap-3 border-b border-stone-100 py-3 last:border-0 dark:border-[#303b31]">
+    <button onClick={() => onToggle(task.id)} aria-label={task.done ? "Mark incomplete" : "Mark complete"} className={"grid h-[19px] w-[19px] shrink-0 place-items-center rounded-md border transition " + (task.done ? "border-[#5e805f] bg-[#5e805f] text-white dark:border-[#a7c69e] dark:bg-[#a7c69e] dark:text-[#203024]" : "border-stone-300 bg-white text-transparent hover:border-[#739274] dark:border-[#59675a] dark:bg-[#202c22]")}><Check size={12} strokeWidth={3} /></button>
+    <span className={"min-w-0 flex-1 text-xs " + (task.done ? "text-stone-400 line-through" : "text-stone-700 dark:text-stone-200")}>{task.text}</span>
+    <button onClick={() => onDelete(task.id)} aria-label="Delete action" className="grid h-7 w-7 place-items-center rounded-lg text-stone-300 transition hover:bg-rose-50 hover:text-rose-600 dark:text-stone-600 dark:hover:bg-rose-950/40 sm:opacity-0 sm:group-hover:opacity-100"><Trash2 size={13} /></button>
+  </div>;
+}
+function Dashboard({ data, onNavigate, onStartChallenge, onCheckin, onAddGoal, onAddTask, onToggleTask, onDeleteTask }) {
+  const todayTasks = visible(data.tasks).filter(task => task.date === TODAY());
+  const completed = todayTasks.filter(task => task.done).length;
+  const goals = visible(data.goals).filter(goal => !goal.done);
   const average = goals.length ? Math.round(goals.reduce((sum, goal) => sum + (Number(goal.progress) || 0), 0) / goals.length) : 0;
   const [quickTask, setQuickTask] = useState("");
-  return (
-    <>
-      <SectionHeading eyebrow={formatDate().toUpperCase()} title="A little progress, every day." description="Good things take time. Bas aaj ka next step le lo." action={<Button variant="primary" onClick={onAddGoal}><Plus size={16} /> Add a goal</Button>} />
-      <section className="relative mb-5 overflow-hidden rounded-[24px] bg-[#e4ecdf] px-6 py-7 text-[#263a29] dark:bg-[#2d3e30] dark:text-[#e7f0e3] sm:px-8 sm:py-8">
-        <div className="pointer-events-none absolute -right-8 -top-24 h-64 w-64 rounded-full border border-[#6e896d]/20 shadow-[0_0_0_26px_rgba(91,121,91,0.04),0_0_0_55px_rgba(91,121,91,0.025)]" />
-        <div className="relative z-10 flex items-end justify-between gap-5">
-          <div><p className="text-[9px] font-bold tracking-[.2em] text-[#71876c] dark:text-[#b4c9aa]">YOUR SPACE. YOUR PACE.</p><h2 className="mt-3 max-w-md text-[22px] font-extrabold leading-tight tracking-[-.04em] sm:text-[26px]">Build a life that feels like yours.</h2><p className="mt-2 text-xs text-[#687d65] dark:text-[#c0d1b9]">Focus on what matters. One small action at a time.</p></div>
-          <div className="hidden text-right sm:block"><p className="text-4xl font-extrabold tracking-tight">{new Date().getDate()}</p><p className="mt-1 text-[10px] text-[#71876c] dark:text-[#b4c9aa]">{formatDate(new Date(), { month: "long", year: "numeric" })}</p></div>
-        </div>
-      </section>
-      <section className="mb-5 grid grid-cols-3 gap-2.5 sm:gap-4">
-        {[
-          { label: "Active goals", value: goals.length, note: "Things you're working towards", icon: Target },
-          { label: "Today done", value: `${completed}/${tasks.length}`, note: "Daily actions completed", icon: CheckCheck },
-          { label: "Goal progress", value: `${average}%`, note: "Average across active goals", icon: Activity },
-        ].map(({ label, value, note, icon: Icon }) => <article key={label} className="rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-[0_5px_20px_rgba(31,44,32,.025)] dark:border-[#303b31] dark:bg-[#1e281f] sm:p-5"><div className="flex items-center justify-between gap-1"><span className="text-[10px] font-medium text-stone-500 dark:text-stone-400 sm:text-xs">{label}</span><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#edf3eb] text-[#5a785c] dark:bg-[#2c3c2e] dark:text-[#b4cbaa]"><Icon size={14} /></span></div><p className="mt-3 text-[23px] font-extrabold tracking-tight text-stone-900 dark:text-stone-50 sm:text-[28px]">{value}</p><p className="mt-1 hidden text-[10px] text-stone-400 sm:block">{note}</p></article>)}
-      </section>
-      <section className="grid gap-4 xl:grid-cols-[1.2fr_.9fr]">
-        <article className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_5px_20px_rgba(31,44,32,.025)] dark:border-[#303b31] dark:bg-[#1e281f]">
-          <div className="mb-5 flex items-center justify-between"><h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Goals in motion</h3><button onClick={() => onNavigate("goals")} className="text-[11px] font-bold text-[#648168] hover:text-[#405e43] dark:text-[#a8c3a5]">See all <ArrowRight size={12} className="ml-1 inline" /></button></div>
-          <div className="space-y-5">
-            {goals.length ? goals.slice(0, 4).map((goal) => <div key={goal.id}><div className="mb-2 flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-xs font-semibold text-stone-800 dark:text-stone-100">{goal.title}</p><p className="mt-1 text-[10px] text-stone-400">{goal.area} · {formatTarget(goal.date)}</p></div><span className="text-[10px] font-bold text-stone-500 dark:text-stone-400">{goal.progress || 0}%</span></div><ProgressBar value={goal.progress} /></div>) : <EmptyState icon={Target} title="Start with one goal" description="Choose something important and give it a clear next step." action={<Button onClick={onAddGoal} variant="secondary"><Plus size={14} /> Create a goal</Button>} />}
-          </div>
-        </article>
-        <article className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_5px_20px_rgba(31,44,32,.025)] dark:border-[#303b31] dark:bg-[#1e281f]">
-          <div className="mb-4 flex items-center justify-between"><h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Today's actions</h3><button onClick={() => onNavigate("today")} className="text-[11px] font-bold text-[#648168] dark:text-[#a8c3a5]">View all <ArrowRight size={12} className="ml-1 inline" /></button></div>
-          <div className="space-y-1">
-            {tasks.length ? tasks.slice(0, 4).map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask} compact />) : <EmptyState icon={ListChecks} title="Keep it simple" description="Add one small action for today." />}
-          </div>
-          <form onSubmit={(e) => { e.preventDefault(); if (quickTask.trim()) { onAddTask(quickTask); setQuickTask(""); } }} className="mt-4 flex gap-2">
-            <input value={quickTask} onChange={(e) => setQuickTask(e.target.value)} maxLength={120} required placeholder="What will you do today?" className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs outline-none transition placeholder:text-stone-400 focus:border-[#8da58d] dark:border-[#354238] dark:bg-[#19221b] dark:text-stone-100" />
-            <button aria-label="Add action" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#49674d] text-white hover:bg-[#3c5740] dark:bg-[#9fbd9e] dark:text-[#142216]"><Plus size={18} /></button>
-          </form>
-        </article>
-      </section>
-    </>
-  );
+  return <>
+    <Heading eyebrow={new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).toUpperCase()} title="A little better than yesterday." description="No pressure to fix everything today. Bas next right step choose karo." action={<Button variant="primary" onClick={onAddGoal}><Plus size={15} /> Add a goal</Button>} />
+    <ChallengeCard challenge={data.challenge} onStart={onStartChallenge} onCheckin={onCheckin} />
+    <section className="mb-5 grid grid-cols-3 gap-2.5 sm:gap-4">
+      {[
+        { label: "Active goals", value: goals.length, sub: "Things in motion", icon: Target },
+        { label: "Today's actions", value: completed + "/" + todayTasks.length, sub: "Small wins count", icon: CheckCircle2 },
+        { label: "Goal progress", value: average + "%", sub: "Average progress", icon: Activity }
+      ].map(({ label, value, sub, icon: Icon }) => <Panel key={label} className="!rounded-2xl !p-3 sm:!p-5"><div className="flex items-center justify-between gap-1"><span className="text-[9px] font-bold text-stone-500 dark:text-stone-400 sm:text-[11px]">{label}</span><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#edf3e9] text-[#5b7c5b] dark:bg-[#2d402f] dark:text-[#bbd2b2]"><Icon size={14} /></span></div><p className="mt-3 text-[23px] font-extrabold tracking-tight text-stone-900 dark:text-stone-50 sm:text-[28px]">{value}</p><p className="mt-1 hidden text-[9px] text-stone-400 sm:block">{sub}</p></Panel>)}
+    </section>
+    <section className="grid gap-4 xl:grid-cols-[1.15fr_.9fr]">
+      <Panel>
+        <div className="mb-5 flex items-center justify-between"><h3 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Goals in motion</h3><button onClick={() => onNavigate("goals")} className="text-[10px] font-bold text-[#648168] dark:text-[#aec9a6]">See all <ArrowRight size={12} className="ml-1 inline" /></button></div>
+        {goals.length ? <div className="space-y-5">{goals.slice(0, 4).map(goal => <div key={goal.id}><div className="mb-2 flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-xs font-bold text-stone-800 dark:text-stone-100">{goal.title}</p><p className="mt-1 text-[9px] text-stone-400">{goal.area} · {localDateLabel(goal.date)}</p></div><strong className="text-[10px] text-stone-500 dark:text-stone-400">{goal.progress || 0}%</strong></div><Progress value={goal.progress} /></div>)}</div> : <EmptyState icon={Target} title="Give your ambition a name" detail="Pick one meaningful goal. You can refine the plan as you go." action={<Button onClick={onAddGoal}><Plus size={13} /> Create a goal</Button>} />}
+      </Panel>
+      <Panel>
+        <div className="mb-4 flex items-center justify-between"><h3 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Today's actions</h3><button onClick={() => onNavigate("today")} className="text-[10px] font-bold text-[#648168] dark:text-[#aec9a6]">Open list <ArrowRight size={12} className="ml-1 inline" /></button></div>
+        {todayTasks.length ? todayTasks.slice(0, 5).map(task => <TaskRow key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask} />) : <EmptyState icon={ListChecks} title="Start with one small action" detail="A short task is easier to begin than a perfect plan." />}
+        <form onSubmit={event => { event.preventDefault(); if (quickTask.trim()) { onAddTask(quickTask); setQuickTask(""); } }} className="mt-3 flex gap-2">
+          <input className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-[#fafbf9] px-3 py-2.5 text-xs outline-none placeholder:text-stone-400 focus:border-[#91aa8b] dark:border-[#39483b] dark:bg-[#17221a] dark:text-stone-100" value={quickTask} onChange={event => setQuickTask(event.target.value)} placeholder="What matters today?" maxLength={180} required />
+          <button aria-label="Add task" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#426b4b] text-white hover:bg-[#34583d] dark:bg-[#a9c99f] dark:text-[#162419]"><Plus size={17} /></button>
+        </form>
+      </Panel>
+    </section>
+  </>;
 }
-
-function TaskRow({ task, onToggle, onDelete, compact = false }) {
-  return (
-    <div className={`group flex items-center gap-3 border-b border-stone-100 py-3 last:border-0 dark:border-[#303b31] ${compact ? "py-2.5" : ""}`}>
-      <button onClick={() => onToggle(task.id)} aria-label={task.done ? "Mark incomplete" : "Mark complete"} className={`grid h-[19px] w-[19px] shrink-0 place-items-center rounded-md border transition ${task.done ? "border-[#58775b] bg-[#58775b] text-white dark:border-[#a7c4a0] dark:bg-[#a7c4a0] dark:text-[#1b281d]" : "border-stone-300 bg-white text-transparent hover:border-[#6c8b6e] dark:border-[#566458] dark:bg-[#202a22]"}`}><Check size={12} strokeWidth={3} /></button>
-      <span className={`min-w-0 flex-1 text-xs ${task.done ? "text-stone-400 line-through" : "text-stone-700 dark:text-stone-200"}`}>{task.text}</span>
-      <button onClick={() => onDelete(task.id)} aria-label="Delete action" className="grid h-7 w-7 place-items-center rounded-lg text-stone-300 opacity-100 transition hover:bg-rose-50 hover:text-rose-600 dark:text-stone-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 sm:opacity-0 sm:group-hover:opacity-100"><Trash2 size={13} /></button>
-    </div>
-  );
-}
-
 function GoalsPage({ goals, onCreate, onEdit, onDelete, onProgress }) {
   const [filter, setFilter] = useState("All");
-  const filtered = goals.filter((goal) => filter === "All" || goal.area === filter);
-  return (
-    <>
-      <SectionHeading eyebrow="THINK LONG TERM" title="Your goals" description="Big goals become manageable when you break them into smaller steps." action={<Button variant="primary" onClick={onCreate}><Plus size={16} /> New goal</Button>} />
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {["All", ...AREAS.map((area) => area.label)].map((name) => <button key={name} onClick={() => setFilter(name)} className={`rounded-full px-3.5 py-2 text-[11px] font-semibold transition ${filter === name ? "bg-[#49674d] text-white dark:bg-[#9fbd9e] dark:text-[#142216]" : "border border-stone-200 bg-white text-stone-500 hover:border-stone-300 dark:border-[#354238] dark:bg-[#202a22] dark:text-stone-400"}`}>{name}</button>)}
-      </div>
-      {filtered.length ? <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{filtered.map((goal) => {
-        const area = AREAS.find((item) => item.label === goal.area) || AREAS[5];
-        const AreaIcon = area.icon;
-        return <article key={goal.id} className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_5px_20px_rgba(31,44,32,.025)] dark:border-[#303b31] dark:bg-[#1e281f]">
-          <div className="mb-5 flex items-center justify-between gap-2"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-semibold ${area.color}`}><AreaIcon size={12} />{goal.area}</span><div className="flex items-center gap-2"><span className="text-[10px] text-stone-400">{goal.priority} priority</span><button onClick={() => onDelete(goal.id)} className="grid h-7 w-7 place-items-center rounded-lg text-stone-300 hover:bg-rose-50 hover:text-rose-600 dark:text-stone-600 dark:hover:bg-rose-950/40" aria-label="Delete goal"><Trash2 size={13} /></button></div></div>
-          <h3 className="text-[15px] font-bold leading-6 text-stone-900 dark:text-stone-100">{goal.title}</h3><p className="mt-2 min-h-10 text-xs leading-5 text-stone-500 dark:text-stone-400">{goal.note || "Keep moving forward, one step at a time."}</p>
-          <div className="mt-5 flex items-center justify-between text-[10px] text-stone-400"><span className="flex items-center gap-1"><CalendarDays size={12} />{formatTarget(goal.date)}</span><strong className="text-stone-600 dark:text-stone-300">{goal.progress || 0}%</strong></div><div className="mt-2"><ProgressBar value={goal.progress} /></div>
-          <div className="mt-4 flex gap-2"><Button className="flex-1" onClick={() => onProgress(goal.id)} disabled={(goal.progress || 0) >= 100}><Plus size={13} /> Progress</Button><Button variant="ghost" onClick={() => onEdit(goal)}><MoreHorizontal size={17} /> Edit</Button></div>
-        </article>;
-      })}</div> : <EmptyState icon={Target} title={filter === "All" ? "No goals yet" : `No ${filter.toLowerCase()} goals`} description="Write down something you want to work towards. Give it a name, a reason and a date." action={<Button variant="primary" onClick={onCreate}><Plus size={15} /> Create your first goal</Button>} />}
-    </>
-  );
+  const filtered = goals.filter(goal => filter === "All" || goal.area === filter);
+  return <>
+    <Heading eyebrow="THINK LONG TERM" title="Your goals" description="Big goals feel lighter when you can see the next step." action={<Button variant="primary" onClick={onCreate}><Plus size={15} /> New goal</Button>} />
+    <div className="mb-5 flex flex-wrap gap-2">{["All", ...AREAS.map(area => area.label)].map(name => <button key={name} onClick={() => setFilter(name)} className={"rounded-full px-3.5 py-2 text-[10px] font-bold transition " + (filter === name ? "bg-[#426b4b] text-white dark:bg-[#a9c99f] dark:text-[#162419]" : "border border-stone-200 bg-white text-stone-500 hover:border-stone-300 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-400")}>{name}</button>)}</div>
+    {filtered.length ? <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{filtered.map(goal => {
+      const area = AREAS.find(item => item.label === goal.area) || AREAS[5];
+      const Icon = area.icon;
+      return <Panel key={goal.id} className="!p-5">
+        <div className="mb-4 flex items-center justify-between gap-2"><span className={"inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-bold " + area.tone}><Icon size={12} />{goal.area}</span><div className="flex items-center gap-2"><span className="text-[9px] text-stone-400">{goal.priority} priority</span><button onClick={() => onDelete(goal.id)} aria-label="Delete goal" className="text-stone-300 hover:text-rose-600"><Trash2 size={13} /></button></div></div>
+        <h3 className="text-sm font-extrabold leading-6 text-stone-900 dark:text-stone-100">{goal.title}</h3><p className="mt-2 min-h-9 text-[11px] leading-5 text-stone-500 dark:text-stone-400">{goal.note || "Keep moving forward, one step at a time."}</p>
+        <div className="mt-4 flex items-center justify-between text-[9px] text-stone-400"><span className="inline-flex items-center gap-1"><CalendarDays size={11} />{localDateLabel(goal.date)}</span><strong className="text-stone-600 dark:text-stone-300">{goal.progress || 0}%</strong></div><Progress value={goal.progress} className="mt-2" />
+        <div className="mt-4 flex gap-2"><Button className="flex-1" onClick={() => onProgress(goal.id)} disabled={(goal.progress || 0) >= 100}><Plus size={13} /> Progress</Button><Button variant="ghost" onClick={() => onEdit(goal)}><Pencil size={13} /> Edit</Button></div>
+      </Panel>;
+    })}</div> : <EmptyState icon={Target} title={filter === "All" ? "No goals yet" : "No " + filter.toLowerCase() + " goals"} detail="Write down what you want to move towards. You don't need the whole plan today." action={<Button variant="primary" onClick={onCreate}><Plus size={14} /> Create your first goal</Button>} />}
+  </>;
 }
-
 function TodayPage({ tasks, habits, onAddTask, onToggleTask, onDeleteTask, onAddHabit, onToggleHabit, onDeleteHabit }) {
   const [taskText, setTaskText] = useState("");
   const [habitText, setHabitText] = useState("");
-  const completed = tasks.filter((task) => task.done).length;
-  return (
-    <>
-      <SectionHeading eyebrow="SHOW UP FOR YOURSELF" title="Daily actions" description="Consistency beats intensity. Aaj kya complete karna hai?" />
-      <section className="mb-4 rounded-2xl border border-stone-200/80 bg-white p-5 dark:border-[#303b31] dark:bg-[#1e281f]">
-        <div className="mb-4 flex items-center justify-between"><div><h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Today's checklist</h2><p className="mt-1 text-[11px] text-stone-400">{formatDate()}</p></div><span className="rounded-full bg-[#edf3eb] px-3 py-1.5 text-[10px] font-bold text-[#49674d] dark:bg-[#2c3c2e] dark:text-[#b4cbaa]">{completed} / {tasks.length} done</span></div>
-        <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-stone-100 dark:bg-[#303c32]"><div className="h-full rounded-full bg-[#6f8c6f] transition-all dark:bg-[#a4c29e]" style={{ width: tasks.length ? `${completed / tasks.length * 100}%` : "0%" }} /></div>
-        {tasks.length ? tasks.map((task) => <TaskRow key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask} />) : <EmptyState icon={CheckCheck} title="Nothing on your list" description="Start with one practical action. Small is good." />}
-        <form onSubmit={(e) => { e.preventDefault(); if (taskText.trim()) { onAddTask(taskText); setTaskText(""); } }} className="mt-3 flex gap-2"><input value={taskText} onChange={(e) => setTaskText(e.target.value)} maxLength={120} required placeholder="Add a small action..." className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 text-xs outline-none focus:border-[#8da58d] dark:border-[#354238] dark:bg-[#19221b] dark:text-stone-100" /><Button type="submit" variant="primary"><Plus size={15} /> Add</Button></form>
-      </section>
-      <section className="rounded-2xl border border-stone-200/80 bg-white p-5 dark:border-[#303b31] dark:bg-[#1e281f]">
-        <div className="mb-4 flex items-center justify-between"><div><h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Daily habits</h2><p className="mt-1 text-[11px] text-stone-400">Your repeatable basics</p></div><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#edf3eb] text-[#58745b] dark:bg-[#2c3d2e] dark:text-[#b2c9ac]"><Zap size={16} /></span></div>
-        <div className="space-y-2">{habits.length ? habits.map((habit) => <div key={habit.id} className="group flex items-center gap-3 rounded-xl border border-stone-100 px-3 py-3 dark:border-[#303b31]"><button onClick={() => onToggleHabit(habit.id)} className={`grid h-[19px] w-[19px] place-items-center rounded-md border ${habit.completedOn === TODAY() ? "border-[#58775b] bg-[#58775b] text-white dark:border-[#a7c4a0] dark:bg-[#a7c4a0] dark:text-[#1b281d]" : "border-stone-300 text-transparent dark:border-[#566458]"}`}><Check size={12} strokeWidth={3} /></button><span className={`flex-1 text-xs font-medium ${habit.completedOn === TODAY() ? "text-stone-400 line-through" : "text-stone-700 dark:text-stone-200"}`}>{habit.name}</span><span className="text-[10px] text-stone-400">{habit.completedOn === TODAY() ? "Done today" : "Daily"}</span><button onClick={() => onDeleteHabit(habit.id)} className="grid h-7 w-7 place-items-center text-stone-300 hover:text-rose-500 dark:text-stone-600" aria-label="Delete habit"><Trash2 size={13} /></button></div>) : <p className="rounded-xl bg-stone-50 px-4 py-5 text-center text-xs text-stone-400 dark:bg-[#19221b]">No daily habits yet. Add one repeatable habit below.</p>}</div>
-        <form onSubmit={(e) => { e.preventDefault(); if (habitText.trim()) { onAddHabit(habitText); setHabitText(""); } }} className="mt-3 flex gap-2"><input value={habitText} onChange={(e) => setHabitText(e.target.value)} maxLength={70} required placeholder="e.g. 20 min learning" className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 text-xs outline-none focus:border-[#8da58d] dark:border-[#354238] dark:bg-[#19221b] dark:text-stone-100" /><Button type="submit"><Plus size={15} /> Add habit</Button></form>
-      </section>
-    </>
-  );
+  const completed = tasks.filter(task => task.done).length;
+  return <>
+    <Heading eyebrow="SHOW UP FOR YOURSELF" title="Daily actions" description="Consistency beats intensity. Aaj ka focus simple rakho." />
+    <Panel className="mb-4">
+      <div className="mb-4 flex items-center justify-between"><div><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Today's checklist</h2><p className="mt-1 text-[10px] text-stone-400">{new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p></div><StatusPill kind="cloud">{completed} / {tasks.length} done</StatusPill></div>
+      <Progress value={tasks.length ? completed / tasks.length * 100 : 0} className="mb-3" />
+      {tasks.length ? tasks.map(task => <TaskRow key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask} />) : <EmptyState icon={CheckCircle2} title="Nothing on your list yet" detail="Add one action that moves you forward. Small is enough." />}
+      <form onSubmit={event => { event.preventDefault(); if (taskText.trim()) { onAddTask(taskText); setTaskText(""); } }} className="mt-3 flex gap-2"><input className={inputClass} value={taskText} onChange={event => setTaskText(event.target.value)} maxLength={180} required placeholder="Add a small action..." /><Button type="submit" variant="primary"><Plus size={14} /> Add</Button></form>
+    </Panel>
+    <Panel>
+      <div className="mb-4 flex items-center justify-between"><div><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Daily habits</h2><p className="mt-1 text-[10px] text-stone-400">Your repeatable basics</p></div><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#edf3e9] text-[#5b7c5b] dark:bg-[#2d402f] dark:text-[#bbd2b2]"><Zap size={16} /></span></div>
+      <div className="space-y-2">{habits.length ? habits.map(habit => <div key={habit.id} className="group flex items-center gap-3 rounded-xl border border-stone-100 px-3 py-3 dark:border-[#344137]">
+        <button onClick={() => onToggleHabit(habit.id)} className={"grid h-[19px] w-[19px] place-items-center rounded-md border " + (habit.completedOn === TODAY() ? "border-[#5e805f] bg-[#5e805f] text-white dark:border-[#a7c69e] dark:bg-[#a7c69e] dark:text-[#203024]" : "border-stone-300 text-transparent dark:border-[#59675a]")}><Check size={12} /></button>
+        <span className={"flex-1 text-xs font-semibold " + (habit.completedOn === TODAY() ? "text-stone-400 line-through" : "text-stone-700 dark:text-stone-200")}>{habit.name}</span>
+        <span className="text-[9px] text-stone-400">{habit.completedOn === TODAY() ? "Done today" : "Daily"}</span>
+        <button onClick={() => onDeleteHabit(habit.id)} aria-label="Delete habit" className="text-stone-300 hover:text-rose-600"><Trash2 size={13} /></button>
+      </div>) : <p className="rounded-xl bg-stone-50 px-4 py-5 text-center text-[11px] text-stone-400 dark:bg-[#17221a]">No habits yet. Add a repeatable action below.</p>}</div>
+      <form onSubmit={event => { event.preventDefault(); if (habitText.trim()) { onAddHabit(habitText); setHabitText(""); } }} className="mt-3 flex gap-2"><input className={inputClass} value={habitText} onChange={event => setHabitText(event.target.value)} maxLength={90} required placeholder="e.g. 20 minutes of learning" /><Button type="submit"><Plus size={14} /> Add habit</Button></form>
+    </Panel>
+  </>;
+}
+function NotesPage({ notes, onCreate, onDelete }) {
+  return <>
+    <Heading eyebrow="CLEAR YOUR MIND" title="Notes" description="Ideas, reminders and thoughts — sab ek jagah." action={<Button variant="primary" onClick={onCreate}><Plus size={15} /> New note</Button>} />
+    {notes.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[...notes].sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(note => <Panel key={note.id} className="flex min-h-40 flex-col !p-5"><div className="mb-3 flex items-start justify-between gap-3"><h3 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">{note.title}</h3><button onClick={() => onDelete(note.id)} aria-label="Delete note" className="text-stone-300 hover:text-rose-600"><Trash2 size={13} /></button></div><p className="flex-1 whitespace-pre-wrap break-words text-[11px] leading-6 text-stone-500 dark:text-stone-400">{note.body}</p><p className="mt-4 inline-flex items-center gap-1 text-[9px] text-stone-400"><Clock3 size={11} />{localDateLabel(new Date(note.updatedAt || Date.now()).toISOString().slice(0,10))}</p></Panel>)}</div> : <EmptyState icon={StickyNote} title="Your page is clear" detail="Capture a thought before it slips away." action={<Button variant="primary" onClick={onCreate}><Plus size={14} /> Write a note</Button>} />}
+  </>;
+}
+function AccountDialog({ account, serverAvailable, syncStatus, onClose, onSuccess, onLogout, onRefresh }) {
+  const [mode, setMode] = useState("login");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [requestedHandle, setRequestedHandle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    try {
+      const endpoint = mode === "register" ? "/api/auth/register" : "/api/auth/login";
+      const body = mode === "register" ? { name, email, password, requestedHandle } : { email, password };
+      const response = await apiRequest(endpoint, { method: "POST", body });
+      onSuccess(response.user);
+      setMessage(response.message || "You are signed in.");
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
+  if (account) return <AppModal title="Your LifeOS ID" eyebrow="ACCOUNT & ACCESS" onClose={onClose}>
+    <div className="rounded-2xl bg-[#eef4e9] p-4 dark:bg-[#29392c]">
+      <div className="flex items-center justify-between"><span className="text-[9px] font-extrabold tracking-[.17em] text-[#668367] dark:text-[#b7cfaf]">YOUR UNIQUE ID</span><StatusPill kind={account.status === "approved" ? "cloud" : account.status === "pending" ? "pending" : "danger"}>{account.status}</StatusPill></div>
+      <p className="mt-2 text-2xl font-extrabold tracking-tight text-[#28422e] dark:text-[#e2efdc]">{account.publicId}</p>
+      <p className="mt-1 text-[10px] text-[#6c8269] dark:text-[#c3d7bd]">{account.name} · {account.email}</p>
+    </div>
+    {account.status === "pending" && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-[11px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">Your request is waiting for the one LifeOS administrator. You can keep using and saving everything locally. Cloud sync and account-linked reminders activate only after approval.</p>}
+    {account.status === "rejected" && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-[11px] leading-5 text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">This ID request was not approved. Your locally saved workspace remains on this device.</p>}
+    {account.status === "approved" && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-[11px] leading-5 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">Your account is approved. Your private workspace can sync to your own MongoDB account record.</p>}
+    {message && <p className="mt-3 text-xs text-emerald-700 dark:text-emerald-300">{message}</p>}
+    <div className="mt-5 flex flex-wrap justify-between gap-2">
+      <Button onClick={onLogout} variant="ghost"><LogOut size={14} /> Sign out</Button>
+      <div className="flex gap-2"><Button onClick={onRefresh} disabled={!serverAvailable}><RefreshCw size={13} /> Refresh status</Button><Button onClick={onClose} variant="primary">Done</Button></div>
+    </div>
+  </AppModal>;
+  return <AppModal title={mode === "register" ? "Request your LifeOS ID" : "Welcome back"} eyebrow="YOUR PRIVATE WORKSPACE" onClose={onClose}>
+    <div className="mb-5 grid grid-cols-2 rounded-xl bg-stone-100 p-1 dark:bg-[#17221a]">
+      <button onClick={() => { setMode("login"); setError(""); }} className={"rounded-lg py-2.5 text-[11px] font-bold " + (mode === "login" ? "bg-white text-stone-800 shadow-sm dark:bg-[#2d3b2f] dark:text-white" : "text-stone-400")}>Sign in</button>
+      <button onClick={() => { setMode("register"); setError(""); }} className={"rounded-lg py-2.5 text-[11px] font-bold " + (mode === "register" ? "bg-white text-stone-800 shadow-sm dark:bg-[#2d3b2f] dark:text-white" : "text-stone-400")}>Request an ID</button>
+    </div>
+    {!serverAvailable && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-[11px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">The account server is not reachable right now. You can continue using LifeOS locally; sign-in and approval need the online server.</p>}
+    <form onSubmit={submit} className="space-y-3.5">
+      {mode === "register" && <>
+        <Field label="Your name"><input className={inputClass} value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={70} placeholder="Your full name" /></Field>
+        <Field label="Preferred ID (optional)" hint="The admin will review your request. LifeOS also generates a unique ID for you."><input className={inputClass} value={requestedHandle} onChange={event => setRequestedHandle(event.target.value)} maxLength={24} pattern="[A-Za-z0-9_-]*" placeholder="e.g. ronit-focus" /></Field>
+      </>}
+      <Field label="Email address"><input className={inputClass} type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} placeholder="you@example.com" /></Field>
+      <Field label="Password" hint={mode === "register" ? "Use at least 12 characters. Never reuse an important password." : undefined}><input className={inputClass} type="password" autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={event => setPassword(event.target.value)} required minLength={mode === "register" ? 12 : 1} maxLength={128} placeholder="••••••••••••" /></Field>
+      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-[11px] leading-5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
+      <Button type="submit" variant="primary" className="w-full" disabled={busy || !serverAvailable}>{busy ? "Please wait…" : mode === "register" ? <><LockKeyhole size={14} /> Send ID request</> : <><LogIn size={14} /> Sign in securely</>}</Button>
+    </form>
+    <p className="mt-4 text-center text-[10px] leading-5 text-stone-400">Your activity stays local until the administrator approves your ID. Passwords are verified by the server and are never stored in the browser.</p>
+  </AppModal>;
+}
+function GoalDialog({ initial, onSave, onClose }) {
+  const [form, setForm] = useState(initial || { title: "", area: "Career", priority: "Medium", date: "", note: "" });
+  const update = (key,value) => setForm(prev => ({ ...prev, [key]: value }));
+  return <AppModal title={initial ? "Edit your goal" : "Give your goal a name"} eyebrow="MAKE IT REAL" onClose={onClose}>
+    <form onSubmit={event => { event.preventDefault(); onSave(form); }} className="space-y-3.5">
+      <Field label="Goal name"><input autoFocus className={inputClass} value={form.title} onChange={event => update("title",event.target.value)} required maxLength={120} placeholder="e.g. Become a confident full-stack developer" /></Field>
+      <div className="grid grid-cols-2 gap-3"><Field label="Area"><select className={inputClass} value={form.area} onChange={event => update("area",event.target.value)}>{AREAS.map(area => <option key={area.label}>{area.label}</option>)}</select></Field><Field label="Priority"><select className={inputClass} value={form.priority} onChange={event => update("priority",event.target.value)}>{["High","Medium","Low"].map(priority => <option key={priority}>{priority}</option>)}</select></Field></div>
+      <Field label="Target date"><input className={inputClass} type="date" value={form.date || ""} onChange={event => update("date",event.target.value)} /></Field>
+      <Field label="Why does this matter?"><textarea className={inputClass + " resize-y"} rows={3} maxLength={1000} value={form.note || ""} onChange={event => update("note",event.target.value)} placeholder="Write the reason you want this…" /></Field>
+      <div className="flex justify-end gap-2 pt-1"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary"><Check size={14} /> Save goal</Button></div>
+    </form>
+  </AppModal>;
+}
+function NoteDialog({ onSave, onClose }) {
+  const [title,setTitle]=useState("");const [body,setBody]=useState("");
+  return <AppModal title="Capture this thought" eyebrow="CLEAR YOUR MIND" onClose={onClose}>
+    <form onSubmit={event=>{event.preventDefault();onSave({title,body});}} className="space-y-3.5">
+      <Field label="Title"><input autoFocus className={inputClass} required maxLength={120} value={title} onChange={event=>setTitle(event.target.value)} placeholder="A thought to remember" /></Field>
+      <Field label="Your note"><textarea className={inputClass+" resize-y"} required maxLength={5000} rows={6} value={body} onChange={event=>setBody(event.target.value)} placeholder="Write freely…" /></Field>
+      <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary"><Check size={14}/> Save note</Button></div>
+    </form>
+  </AppModal>;
+}
+function AdminPage({ requests, loading, error, onRefresh, onDecision }) {
+  return <>
+    <Heading eyebrow="SINGLE-ADMIN CONTROL" title="ID approval inbox" description="Review each account request. Only this administrator can activate online sync for a LifeOS ID." action={<Button onClick={onRefresh}><RefreshCw size={13}/> Refresh</Button>} />
+    <div className="mb-4 grid gap-3 sm:grid-cols-3"><Panel><p className="text-[10px] text-stone-400">Pending requests</p><p className="mt-2 text-2xl font-extrabold text-stone-900 dark:text-white">{requests.length}</p></Panel><Panel><p className="text-[10px] text-stone-400">Approval control</p><p className="mt-2 inline-flex items-center gap-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300"><ShieldCheck size={15}/> One admin only</p></Panel><Panel><p className="text-[10px] text-stone-400">Data access</p><p className="mt-2 text-xs font-extrabold text-stone-800 dark:text-stone-100">Per-account private</p></Panel></div>
+    <Panel>
+      <div className="mb-4 flex items-center justify-between"><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">New ID requests</h2><span className="text-[10px] text-stone-400">Oldest first</span></div>
+      {error && <p className="mb-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
+      {loading ? <p className="py-8 text-center text-xs text-stone-400">Loading requests…</p> :
+        requests.length ? <div className="space-y-3">{requests.map(request => <article key={request.id} className="rounded-2xl border border-stone-100 p-4 dark:border-[#344137]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-stone-900 dark:text-stone-100">{request.publicId}</strong><StatusPill kind="pending">Pending</StatusPill></div><p className="mt-1 text-xs font-semibold text-stone-700 dark:text-stone-300">{request.name}</p><p className="mt-1 break-all text-[10px] text-stone-400">{request.email}</p>{request.requestedHandle && <p className="mt-1 text-[10px] text-stone-400">Preferred ID: {request.requestedHandle}</p>}</div>
+            <div className="flex shrink-0 gap-2"><Button variant="danger" onClick={()=>onDecision(request.id,"rejected")}>Reject</Button><Button variant="primary" onClick={()=>onDecision(request.id,"approved")}><Check size={13}/> Approve ID</Button></div>
+          </div>
+        </article>)}</div> : <EmptyState icon={Users} title="No pending requests" detail="New account requests will appear here. Approved users can then sync only their own workspace." />}
+    </Panel>
+  </>;
+}
+function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onDisablePush, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences }) {
+  const preferences = account?.preferences || {};
+  const start = account?.status === "approved" ? preferences.reminderStartHour ?? 9 : localReminders.startHour;
+  const end = account?.status === "approved" ? preferences.reminderEndHour ?? 21 : localReminders.endHour;
+  const remindersOn = account?.status === "approved" ? preferences.hourlyReminders !== false : localReminders.enabled;
+  const [pushBusy,setPushBusy]=useState(false);
+  async function toggleReminders() {
+    if (account?.status === "approved") {
+      await onUpdatePreferences({hourlyReminders: !remindersOn});
+    } else {
+      onLocalReminders({ ...localReminders, enabled: !remindersOn });
+    }
+  }
+  async function togglePush() {
+    setPushBusy(true);
+    try { if (pushEnabled) await onDisablePush(); else await onEnablePush(); }
+    finally { setPushBusy(false); }
+  }
+  return <>
+    <Heading eyebrow="MAKE THE SYSTEM WORK FOR YOU" title="Settings & your data" description="Keep your information safe, set a helpful rhythm and stay in control." />
+    <div className="max-w-3xl space-y-4">
+      <Panel>
+        <h2 className="mb-3 text-sm font-extrabold text-stone-900 dark:text-stone-100">Your account & cloud sync</h2>
+        <div className="flex flex-col gap-3 rounded-xl bg-[#f0f4ed] p-4 dark:bg-[#29392c] sm:flex-row sm:items-center sm:justify-between">
+          <div><p className="text-[9px] font-extrabold tracking-[.16em] text-[#688368] dark:text-[#b8d0b0]">LIFEOS ID</p><p className="mt-1 text-lg font-extrabold text-[#28442f] dark:text-[#e0edd9]">{account?.publicId || "Local workspace"}</p><p className="mt-1 text-[10px] text-[#71856e] dark:text-[#bfd2b8]">{account ? account.email : "No online account is connected."}</p></div>
+          <StatusPill kind={account?.status === "approved" ? "cloud" : account?.status === "pending" ? "pending" : "local"}>{account?.status || "local only"}</StatusPill>
+        </div>
+        {account?.status === "approved" ? <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Private workspace sync</p><p className="mt-1 text-[10px] text-stone-400">{lastSync ? "Last sync: " + lastSync.toLocaleString("en-IN") : "Your local and cloud workspace will merge."}</p></div><Button onClick={onSync} disabled={syncStatus === "syncing"}><RefreshCw size={13} className={syncStatus === "syncing" ? "animate-spin" : ""}/> Sync now</Button></div> :
+          <p className="mt-3 text-[11px] leading-5 text-stone-500 dark:text-stone-400">{account?.status === "pending" ? "Your ID is waiting for the administrator. You can keep using this app locally; cloud storage unlocks after approval." : "Create an ID request and wait for administrator approval before online sync is activated."}</p>}
+      </Panel>
+      <Panel>
+        <h2 className="mb-4 text-sm font-extrabold text-stone-900 dark:text-stone-100">Hourly reset reminders</h2>
+        <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Remind me every hour</p><p className="mt-1 text-[10px] text-stone-400">A gentle pause to check your focus, water and next step.</p></div><button onClick={toggleReminders} className={"relative h-6 w-11 rounded-full transition " + (remindersOn ? "bg-[#517a55]" : "bg-stone-300 dark:bg-[#4b574c]")} aria-label="Toggle hourly reminders"><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition " + (remindersOn ? "left-6" : "left-1")} /></button></div>
+        <div className="mt-4 grid grid-cols-2 gap-3"><Field label="Start hour"><select className={inputClass} value={start} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderStartHour:Number(event.target.value)}) : onLocalReminders({...localReminders,startHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=><option key={i} value={i}>{String(i).padStart(2,"0")}:00</option>)}</select></Field><Field label="End hour"><select className={inputClass} value={end} onChange={event => account?.status === "approved" ? onUpdatePreferences({reminderEndHour:Number(event.target.value)}) : onLocalReminders({...localReminders,endHour:Number(event.target.value)})}>{Array.from({length:24},(_,i)=>i+1).map(i=><option key={i} value={i}>{String(i%24).padStart(2,"0")}:00</option>)}</select></Field></div>
+        <div className="mt-4 rounded-xl bg-stone-50 p-3 text-[10px] leading-5 text-stone-500 dark:bg-[#17221a] dark:text-stone-400">Default window is 09:00–21:00 in your account time zone. You can change it or turn reminders off. No hourly alerts are sent during quiet hours.</div>
+        {account?.status === "approved" ? <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Background push notifications</p><p className="mt-1 text-[10px] text-stone-400">{pushEnabled ? "This device is subscribed." : "Enable once to receive reminders when LifeOS is closed."}</p></div><Button variant={pushEnabled ? "secondary" : "primary"} disabled={pushBusy} onClick={togglePush}>{pushBusy ? "Please wait…" : pushEnabled ? "Disable on this device" : <><BellRing size={13}/> Enable notifications</>}</Button></div> :
+          <p className="mt-4 border-t border-stone-100 pt-4 text-[10px] leading-5 text-stone-400 dark:border-[#344137]">While your ID is pending or you are offline, local hourly nudges work only while this app is open. Background push alerts unlock after approval.</p>}
+      </Panel>
+      <Panel>
+        <h2 className="mb-3 text-sm font-extrabold text-stone-900 dark:text-stone-100">Appearance & device</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 py-3 dark:border-[#344137]"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Theme</p><p className="mt-1 text-[10px] text-stone-400">Follow your device or select a fixed mode.</p></div><select className={inputClass+" !w-32"} value={theme} onChange={event=>onTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 py-3 dark:border-[#344137]"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Install LifeOS</p><p className="mt-1 text-[10px] text-stone-400">Add it to your Home Screen for app-like use and push support.</p></div><Button onClick={onInstall}>Install guide</Button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Sign out</p><p className="mt-1 text-[10px] text-stone-400">Your local data remains on this device.</p></div><Button variant="ghost" onClick={onLogout}><LogOut size={13}/> Sign out</Button></div>
+      </Panel>
+      <Panel>
+        <h2 className="mb-2 text-sm font-extrabold text-stone-900 dark:text-stone-100">Backup & privacy</h2>
+        <p className="text-[11px] leading-5 text-stone-500 dark:text-stone-400">Your activity is saved locally first. After approval, it syncs to a workspace scoped to your account ID. Sign out does not delete local data. Export backups regularly and do not save passwords or banking credentials in notes.</p>
+      </Panel>
+    </div>
+  </>;
 }
 
-function NotesPage({ notes, onAdd, onDelete }) {
-  return (
-    <>
-      <SectionHeading eyebrow="CLEAR YOUR MIND" title="Notes" description="Ideas, reminders and thoughts — sab ek jagah." action={<Button variant="primary" onClick={onAdd}><Plus size={16} /> New note</Button>} />
-      {notes.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[...notes].sort((a,b) => b.updatedAt - a.updatedAt).map((note) => <article key={note.id} className="flex min-h-44 flex-col rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_5px_20px_rgba(31,44,32,.025)] dark:border-[#303b31] dark:bg-[#1e281f]"><div className="mb-3 flex items-start justify-between gap-3"><h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">{note.title}</h3><button onClick={() => onDelete(note.id)} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-stone-300 hover:bg-rose-50 hover:text-rose-600 dark:text-stone-600 dark:hover:bg-rose-950/40" aria-label="Delete note"><Trash2 size={13} /></button></div><p className="flex-1 whitespace-pre-wrap break-words text-xs leading-6 text-stone-500 dark:text-stone-400">{note.body}</p><p className="mt-5 flex items-center gap-1.5 text-[10px] text-stone-400"><Clock3 size={12} />{formatDate(new Date(note.updatedAt), { day: "numeric", month: "short" })}</p></article>)}</div> : <EmptyState icon={StickyNote} title="Your page is clear" description="Save a thought before it slips away. Your notes stay on this device." action={<Button variant="primary" onClick={onAdd}><Plus size={15} /> Write a note</Button>} />}
-    </>
-  );
-}
-
-function SettingsPage({ theme, onTheme, onExport, onImport, onClear, installAvailable, onInstall }) {
-  return (
-    <>
-      <SectionHeading eyebrow="YOUR DATA, YOUR CONTROL" title="Settings & backup" description="Choose your look and keep a safe copy of your information." />
-      <section className="max-w-3xl rounded-2xl border border-stone-200/80 bg-white p-5 dark:border-[#303b31] dark:bg-[#1e281f] sm:p-6">
-        <div className="flex items-center justify-between gap-4 border-b border-stone-100 py-4 first:pt-0 dark:border-[#303b31]"><div><h3 className="text-xs font-bold text-stone-800 dark:text-stone-100">Appearance</h3><p className="mt-1 text-[11px] text-stone-400">Follow your device or choose a theme.</p></div><select value={theme} onChange={(e) => onTheme(e.target.value)} className="w-28 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs text-stone-700 outline-none dark:border-[#354238] dark:bg-[#19221b] dark:text-stone-200"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-        <SettingRow title="Export backup" description="Download goals, actions, habits and notes as a JSON file." action={<Button variant="primary" onClick={onExport}><ArrowDownToLine size={14} /> Export JSON</Button>} />
-        <SettingRow title="Import backup" description="Restore a previous LifeOS JSON backup. Existing local data will be replaced." action={<Button onClick={onImport}><Upload size={14} /> Choose file</Button>} />
-        <SettingRow title="Install LifeOS" description="Add LifeOS to your device Home Screen for an app-like experience." action={<Button onClick={onInstall}><Cloud size={14} /> {installAvailable ? "Install app" : "Install guide"}</Button>} />
-        <SettingRow title="Storage" description="Saved only in this browser on this device. Cloud sync is not enabled in this version." action={<span className="rounded-full bg-[#edf3eb] px-3 py-1.5 text-[10px] font-bold text-[#49674d] dark:bg-[#2c3c2e] dark:text-[#b4cbaa]">Local only</span>} />
-        <div className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="text-xs font-bold text-rose-700 dark:text-rose-300">Clear all data</h3><p className="mt-1 max-w-md text-[11px] leading-5 text-stone-400">Delete all LifeOS information stored in this browser. Export a backup first.</p></div><Button variant="danger" onClick={onClear}><Trash2 size={14} /> Clear data</Button></div>
-      </section>
-      <div className="mt-4 flex max-w-3xl items-start gap-3 rounded-2xl bg-[#edf3eb] p-4 text-[#4d694f] dark:bg-[#28382a] dark:text-[#c0d4b9]"><CircleHelp size={17} className="mt-0.5 shrink-0" /><p className="text-[11px] leading-5">Your goals and notes are stored locally. Clearing browser data or changing devices can remove access to them. Export a JSON backup regularly.</p></div>
-    </>
-  );
-}
-
-function SettingRow({ title, description, action }) {
-  return <div className="flex flex-col gap-3 border-b border-stone-100 py-4 dark:border-[#303b31] sm:flex-row sm:items-center sm:justify-between"><div><h3 className="text-xs font-bold text-stone-800 dark:text-stone-100">{title}</h3><p className="mt-1 max-w-md text-[11px] leading-5 text-stone-400">{description}</p></div><div className="shrink-0">{action}</div></div>;
-}
-
-function Modal({ title, eyebrow, onClose, children }) {
-  return <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-950/45 p-0 backdrop-blur-[3px] sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><div role="dialog" aria-modal="true" aria-labelledby="modal-title" className="max-h-[92dvh] w-full overflow-y-auto rounded-t-[26px] border border-stone-200 bg-white p-5 shadow-2xl dark:border-[#39463b] dark:bg-[#1e281f] sm:max-w-lg sm:rounded-[24px] sm:p-6"><div className="mb-5 flex items-start justify-between"><div><p className="text-[9px] font-bold tracking-[.2em] text-[#648168] dark:text-[#a8c3a5]">{eyebrow}</p><h2 id="modal-title" className="mt-1.5 text-xl font-extrabold tracking-tight text-stone-900 dark:text-stone-50">{title}</h2></div><button onClick={onClose} aria-label="Close dialog" className="grid h-9 w-9 place-items-center rounded-xl bg-stone-100 text-stone-500 hover:bg-stone-200 dark:bg-[#2b362c] dark:text-stone-300"><X size={17} /></button></div>{children}</div></div>;
-}
-
-const inputClass = "w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-3 text-xs text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-[#8da58d] focus:bg-white dark:border-[#354238] dark:bg-[#19221b] dark:text-stone-100 dark:focus:border-[#829f81] dark:focus:bg-[#202a22]";
-const labelClass = "mb-1.5 block text-[11px] font-semibold text-stone-600 dark:text-stone-300";
-
-function GoalForm({ initial, onSave, onClose }) {
-  const [form, setForm] = useState(() => initial || { title: "", area: "Career", priority: "Medium", date: "", note: "" });
-  const update = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
-  return <Modal title={initial ? "Edit goal" : "Add a goal"} eyebrow="MAKE IT REAL" onClose={onClose}><form onSubmit={(e) => { e.preventDefault(); onSave(form); }} className="space-y-4">
-    <div><label className={labelClass}>Goal name</label><input className={inputClass} value={form.title} onChange={(e) => update("title", e.target.value)} maxLength={90} required autoFocus placeholder="e.g. Become a stronger frontend developer" /></div>
-    <div className="grid grid-cols-2 gap-3"><div><label className={labelClass}>Area</label><select className={inputClass} value={form.area} onChange={(e) => update("area", e.target.value)}>{AREAS.map((area) => <option key={area.label}>{area.label}</option>)}</select></div><div><label className={labelClass}>Priority</label><select className={inputClass} value={form.priority} onChange={(e) => update("priority", e.target.value)}>{["High", "Medium", "Low"].map((priority) => <option key={priority}>{priority}</option>)}</select></div></div>
-    <div><label className={labelClass}>Target date</label><input className={inputClass} type="date" value={form.date} onChange={(e) => update("date", e.target.value)} /></div>
-    <div><label className={labelClass}>Why does this matter?</label><textarea className={`${inputClass} resize-y`} rows={3} maxLength={500} value={form.note} onChange={(e) => update("note", e.target.value)} placeholder="Write the reason that will keep you going..." /></div>
-    <div className="flex justify-end gap-2 pt-1"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary"><Check size={15} /> Save goal</Button></div>
-  </form></Modal>;
-}
-
-function NoteForm({ onSave, onClose }) {
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  return <Modal title="Add a note" eyebrow="CAPTURE THE THOUGHT" onClose={onClose}><form onSubmit={(e) => { e.preventDefault(); onSave({ title, body }); }} className="space-y-4">
-    <div><label className={labelClass}>Title</label><input autoFocus required maxLength={90} className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="A thought to remember" /></div>
-    <div><label className={labelClass}>Your note</label><textarea required maxLength={5000} rows={6} className={`${inputClass} resize-y`} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write freely..." /></div>
-    <div className="flex justify-end gap-2"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary"><Check size={15} /> Save note</Button></div>
-  </form></Modal>;
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const output = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
+  return output;
 }
 
 export default function App() {
-  const [data, setData] = useState(safeLoad);
-  const [theme, setTheme] = useState(() => safeLoad().theme || "system");
-  const [view, setView] = useState("home");
-  const [goalModal, setGoalModal] = useState(null);
-  const [noteModal, setNoteModal] = useState(false);
-  const [toast, setToast] = useState("");
-  const [mobileMenu, setMobileMenu] = useState(false);
-  const [installPrompt, setInstallPrompt] = useState(null);
-  const importRef = useRef(null);
+  const [data,setData] = useState(loadWorkspace);
+  const [theme,setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "system");
+  const [localReminders,setLocalReminders] = useState(() => {
+    try { return {enabled:true,startHour:9,endHour:21,...JSON.parse(localStorage.getItem(LOCAL_REMINDERS_KEY)||"{}")}; }
+    catch { return {enabled:true,startHour:9,endHour:21}; }
+  });
+  const [auth,setAuth] = useState({loading:true,serverAvailable:false,user:null});
+  const [view,setView] = useState("home");
+  const [accountOpen,setAccountOpen] = useState(false);
+  const [goalModal,setGoalModal] = useState(null);
+  const [noteModal,setNoteModal] = useState(false);
+  const [toast,setToast] = useState("");
+  const [mobileMenu,setMobileMenu] = useState(false);
+  const [syncStatus,setSyncStatus] = useState("local");
+  const [lastSync,setLastSync] = useState(null);
+  const [adminRequests,setAdminRequests] = useState([]);
+  const [adminLoading,setAdminLoading] = useState(false);
+  const [adminError,setAdminError] = useState("");
+  const [pushEnabled,setPushEnabled] = useState(false);
+  const dataRef = useRef(data);
+  const syncReady = useRef(false);
+  const syncTimer = useRef(null);
   const toastTimer = useRef(null);
+  const lastLocalReminder = useRef("");
 
-  const tasksToday = useMemo(() => data.tasks.filter((task) => task.date === TODAY()), [data.tasks]);
-  const activeGoals = data.goals.filter((goal) => !goal.done).length;
+  const account = auth.user;
+  const isApproved = account?.status === "approved";
+  const isAdmin = account?.role === "admin";
+  const tasksToday = useMemo(() => visible(data.tasks).filter(task=>task.date===TODAY()),[data.tasks]);
+  const activeGoals = useMemo(() => visible(data.goals).filter(goal=>!goal.done),[data.goals]);
 
-  useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, theme })); }
-    catch { notify("Storage is full or unavailable. Export a backup."); }
-  }, [data, theme]);
+  useEffect(()=>{dataRef.current=data;try{localStorage.setItem(DATA_KEY,JSON.stringify(data));}catch{notify("Local storage is full. Export a backup.");}},[data]);
+  useEffect(()=>{try{localStorage.setItem(THEME_KEY,theme);}catch{};const root=document.documentElement;const media=window.matchMedia("(prefers-color-scheme: dark)");const apply=()=>root.classList.toggle("dark",theme==="dark"||(theme==="system"&&media.matches));apply();media.addEventListener?.("change",apply);return()=>media.removeEventListener?.("change",apply);},[theme]);
+  useEffect(()=>{try{localStorage.setItem(LOCAL_REMINDERS_KEY,JSON.stringify(localReminders));}catch{}},[localReminders]);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => root.classList.toggle("dark", theme === "dark" || (theme === "system" && media.matches));
-    apply();
-    media.addEventListener?.("change", apply);
-    return () => media.removeEventListener?.("change", apply);
-  }, [theme]);
+  useEffect(()=>{
+    let alive=true;
+    apiRequest("/api/auth/me").then(response=>{if(alive)setAuth({loading:false,serverAvailable:true,user:response.authenticated?response.user:null});})
+      .catch(()=>{if(alive)setAuth({loading:false,serverAvailable:false,user:null});});
+    return()=>{alive=false;};
+  },[]);
 
-  useEffect(() => {
-    const handler = (event) => { event.preventDefault(); setInstallPrompt(event); };
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
+  useEffect(()=>{
+    if(!("serviceWorker" in navigator))return;
+    navigator.serviceWorker.register("/sw.js").catch(error=>console.warn("Service worker could not be registered.",error));
+  },[]);
 
-  useEffect(() => {
-    if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
-    window.addEventListener("load", () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((error) => console.warn("Service worker registration failed:", error)));
-  }, []);
+  useEffect(()=>{
+    if(!isApproved){syncReady.current=false;setSyncStatus(account?.status==="pending"?"pending":"local");return;}
+    let alive=true;syncReady.current=false;setSyncStatus("syncing");
+    apiRequest("/api/workspace/sync",{method:"POST",body:{data:dataRef.current}})
+      .then(response=>{if(!alive)return;setData(normalizeWorkspace(response.data));syncReady.current=true;setSyncStatus("synced");setLastSync(new Date());})
+      .catch(error=>{if(!alive)return;setSyncStatus(error.status===0?"offline":"error");notify(error.message);});
+    return()=>{alive=false;};
+  },[account?.id,isApproved]);
 
-  function notify(message) {
-    setToast(message);
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(""), 2400);
+  useEffect(()=>{
+    if(!isApproved||!syncReady.current)return;
+    clearTimeout(syncTimer.current);
+    syncTimer.current=setTimeout(async()=>{
+      try{
+        setSyncStatus("syncing");
+        const response=await apiRequest("/api/workspace/sync",{method:"POST",body:{data:dataRef.current}});
+        const next=normalizeWorkspace(response.data);
+        if(JSON.stringify(next)!==JSON.stringify(dataRef.current))setData(next);
+        setSyncStatus("synced");setLastSync(new Date());
+      }catch(error){setSyncStatus(error.status===0?"offline":"error");}
+    },1200);
+    return()=>clearTimeout(syncTimer.current);
+  },[data,isApproved]);
+
+  useEffect(()=>{
+    if(isApproved||!localReminders.enabled)return;
+    const check=()=>{
+      if(document.visibilityState!=="visible")return;
+      const now=new Date();const hour=now.getHours();const minute=now.getMinutes();
+      if(minute!==0||hour<localReminders.startHour||hour>=localReminders.endHour)return;
+      const key=TODAY()+"-"+String(hour).padStart(2,"0");
+      if(lastLocalReminder.current===key)return;
+      lastLocalReminder.current=key;notify("Hourly reset: pause, hydrate, and choose your next meaningful step.");
+      if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker?.controller){
+        navigator.serviceWorker.ready.then(reg=>reg.showNotification("LifeOS · Hourly reset",{body:"Ek minute pause lo. Next meaningful step choose karo.",icon:"/icon.svg",tag:"local-hourly-reset"})).catch(()=>{});
+      }
+    };
+    check();const interval=window.setInterval(check,20000);return()=>window.clearInterval(interval);
+  },[isApproved,localReminders]);
+
+  useEffect(()=>{
+    if(!isApproved)return;
+    navigator.serviceWorker?.ready.then(registration=>registration.pushManager?.getSubscription()).then(subscription=>setPushEnabled(Boolean(subscription))).catch(()=>setPushEnabled(false));
+  },[isApproved]);
+
+  useEffect(()=>{
+    if(!isAdmin||view!=="admin")return;
+    loadAdminRequests();
+  },[isAdmin,view]);
+
+  function notify(message){
+    setToast(message);clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(""),3000);
   }
-  function navigate(next) { setView(next); setMobileMenu(false); window.scrollTo({ top: 0, behavior: "smooth" }); }
-  function addTask(text) { setData((prev) => ({ ...prev, tasks: [...prev.tasks, { id: makeId(), text: text.trim(), date: TODAY(), done: false }] })); notify("Action added."); }
-  function toggleTask(id) { setData((prev) => ({ ...prev, tasks: prev.tasks.map((task) => task.id === id ? { ...task, done: !task.done } : task) })); }
-  function deleteTask(id) { setData((prev) => ({ ...prev, tasks: prev.tasks.filter((task) => task.id !== id) })); }
-  function saveGoal(form) {
-    setData((prev) => {
-      const existing = prev.goals.find((goal) => goal.id === form.id);
-      const nextGoal = { ...form, id: form.id || makeId(), progress: existing?.progress || 0, done: (existing?.progress || 0) >= 100 };
-      return { ...prev, goals: existing ? prev.goals.map((goal) => goal.id === form.id ? nextGoal : goal) : [nextGoal, ...prev.goals] };
+  function navigate(next){if(next==="admin"&&!isAdmin)return;setView(next);setMobileMenu(false);window.scrollTo({top:0,behavior:"smooth"});}
+  function updateCollection(collection,callback){setData(previous=>({...previous,[collection]:callback(previous[collection])}));}
+  function addTask(text){updateCollection("tasks",items=>[...items,stamp({id:uid(),text:text.trim(),date:TODAY(),done:false})]);notify("Action added.");}
+  function toggleTask(id){updateCollection("tasks",items=>items.map(item=>item.id===id?stamp({...item,done:!item.done}):item));}
+  function deleteTask(id){updateCollection("tasks",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
+  function saveGoal(form){
+    const id=form.id||uid();
+    updateCollection("goals",items=>{
+      const existing=items.find(item=>item.id===id);
+      const next=stamp({...form,id,progress:existing?.progress||0,done:(existing?.progress||0)>=100});
+      return existing?items.map(item=>item.id===id?next:item):[next,...items];
     });
-    setGoalModal(null); notify(form.id ? "Goal updated." : "Goal saved.");
+    setGoalModal(null);notify(form.id?"Goal updated.":"Goal saved.");
   }
-  function progressGoal(id) {
-    setData((prev) => ({ ...prev, goals: prev.goals.map((goal) => {
-      if (goal.id !== id) return goal;
-      const progress = Math.min(100, (Number(goal.progress) || 0) + 10);
-      return { ...goal, progress, done: progress >= 100 };
-    }) }));
+  function progressGoal(id){
+    updateCollection("goals",items=>items.map(item=>{
+      if(item.id!==id)return item;const progress=Math.min(100,(Number(item.progress)||0)+10);
+      return stamp({...item,progress,done:progress>=100});
+    }));
     notify("Progress updated.");
   }
-  function deleteGoal(id) {
-    if (!window.confirm("Delete this goal?")) return;
-    setData((prev) => ({ ...prev, goals: prev.goals.filter((goal) => goal.id !== id) }));
+  function deleteGoal(id){if(!window.confirm("Delete this goal?"))return;updateCollection("goals",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
+  function addHabit(name){updateCollection("habits",items=>[...items,stamp({id:uid(),name:name.trim(),completedOn:""})]);notify("Habit added.");}
+  function toggleHabit(id){updateCollection("habits",items=>items.map(item=>item.id===id?stamp({...item,completedOn:item.completedOn===TODAY()?"":TODAY()}):item));}
+  function deleteHabit(id){updateCollection("habits",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
+  function saveNote(note){updateCollection("notes",items=>[stamp({...note,id:uid()}),...items]);setNoteModal(false);notify("Note saved.");}
+  function deleteNote(id){if(!window.confirm("Delete this note?"))return;updateCollection("notes",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
+  function startChallenge(){
+    if(data.challenge.startedAt&&!window.confirm("Start a fresh 35-day journey? Your previous workspace check-ins will be replaced."))return;
+    setData(previous=>({...previous,challenge:{startedAt:TODAY(),checkedDays:[],updatedAt:Date.now()}}));notify("Your 35-day journey has started. Day 1 begins now.");
   }
-  function saveNote(note) {
-    setData((prev) => ({ ...prev, notes: [{ ...note, id: makeId(), updatedAt: Date.now() }, ...prev.notes] }));
-    setNoteModal(false); notify("Note saved.");
+  function checkinChallenge(){
+    setData(previous=>({...previous,challenge:{...previous.challenge,checkedDays:[...new Set([...(previous.challenge.checkedDays||[]),TODAY()])],updatedAt:Date.now()}}));
+    notify("You showed up today. That counts.");
   }
-  function deleteNote(id) {
-    if (!window.confirm("Delete this note?")) return;
-    setData((prev) => ({ ...prev, notes: prev.notes.filter((note) => note.id !== id) }));
+
+  async function handleAuthSuccess(user){setAuth({loading:false,serverAvailable:true,user});setAccountOpen(false);notify(user.status==="approved"?"Welcome back. Preparing your private cloud sync.":"ID request sent. Your local workspace is ready while you wait.");}
+  async function refreshAccount(){
+    try{const response=await apiRequest("/api/auth/me");setAuth(previous=>({...previous,serverAvailable:true,user:response.user||null}));notify(response.user?.status==="approved"?"Your ID is approved. Sync is now enabled.":"Account status refreshed.");}
+    catch(error){notify(error.message);}
   }
-  function addHabit(name) {
-    setData((prev) => ({ ...prev, habits: [...prev.habits, { id: makeId(), name: name.trim(), completedOn: "" }] }));
-    notify("Habit added.");
+  async function logout(){
+    try{await apiRequest("/api/auth/logout",{method:"POST"});}catch{}
+    syncReady.current=false;setAuth({loading:false,serverAvailable:true,user:null});setPushEnabled(false);setSyncStatus("local");setAccountOpen(false);notify("Signed out. Your local data stays on this device.");
   }
-  function toggleHabit(id) {
-    setData((prev) => ({ ...prev, habits: prev.habits.map((habit) => habit.id === id ? { ...habit, completedOn: habit.completedOn === TODAY() ? "" : TODAY() } : habit) }));
+  async function loadAdminRequests(){
+    setAdminLoading(true);setAdminError("");
+    try{const response=await apiRequest("/api/admin/requests");setAdminRequests(response.requests||[]);}
+    catch(error){setAdminError(error.message);}
+    finally{setAdminLoading(false);}
   }
-  function deleteHabit(id) { setData((prev) => ({ ...prev, habits: prev.habits.filter((habit) => habit.id !== id) })); }
-  function exportBackup() {
-    const payload = { app: "LifeOS", version: 2, exportedAt: new Date().toISOString(), data: { ...data, theme } };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `lifeos-backup-${TODAY()}.json`; anchor.click(); URL.revokeObjectURL(url); notify("Backup downloaded.");
+  async function decideRequest(userId,decision){
+    const label=decision==="approved"?"approve":"reject";
+    if(!window.confirm("Are you sure you want to "+label+" this LifeOS ID?"))return;
+    try{
+      await apiRequest("/api/admin/requests/"+encodeURIComponent(userId)+"/decision",{method:"POST",body:{decision}});
+      notify("ID "+label+"d successfully.");await loadAdminRequests();
+    }catch(error){notify(error.message);}
   }
-  function importBackup(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(reader.result);
-        const restored = parsed.data || parsed;
-        if (![restored.goals, restored.tasks, restored.notes].every(Array.isArray)) throw new Error("Invalid backup");
-        if (!window.confirm("Importing will replace the data currently in this browser. Continue?")) return;
-        setData({ ...emptyData, ...restored });
-        if (["system", "light", "dark"].includes(restored.theme)) setTheme(restored.theme);
-        notify("Backup restored.");
-      } catch { notify("That file is not a valid LifeOS backup."); }
-      finally { event.target.value = ""; }
+  async function syncNow(){
+    if(!isApproved){notify("Cloud sync starts after admin approval.");return;}
+    setSyncStatus("syncing");
+    try{const response=await apiRequest("/api/workspace/sync",{method:"POST",body:{data:dataRef.current}});setData(normalizeWorkspace(response.data));setSyncStatus("synced");setLastSync(new Date());notify("Your workspace is synced.");}
+    catch(error){setSyncStatus(error.status===0?"offline":"error");notify(error.message);}
+  }
+  async function updatePreferences(patch){
+    try{
+      const response=await apiRequest("/api/auth/preferences",{method:"PATCH",body:patch});
+      setAuth(previous=>({...previous,user:{...previous.user,preferences:response.preferences}}));
+      notify("Reminder settings saved.");
+    }catch(error){notify(error.message);}
+  }
+  async function enablePush(){
+    if(!isApproved){notify("Background notifications unlock after your ID is approved.");return;}
+    const isStandalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+    if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!isStandalone){notify("First add LifeOS to your iPhone Home Screen, then enable notifications.");return;}
+    if(!("Notification" in window)||!("serviceWorker" in navigator)){notify("This browser does not support push notifications.");return;}
+    const permission=await Notification.requestPermission();
+    if(permission!=="granted"){notify("Notification permission was not granted.");return;}
+    try{
+      const keyResponse=await apiRequest("/api/push/public-key");
+      const registration=await navigator.serviceWorker.ready;
+      const subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(keyResponse.publicKey)});
+      await apiRequest("/api/push/subscribe",{method:"POST",body:{subscription:subscription.toJSON()}});
+      setPushEnabled(true);notify("Hourly push reminders enabled on this device.");
+    }catch(error){notify(error.message);}
+  }
+  async function disablePush(){
+    try{
+      const registration=await navigator.serviceWorker.ready;const subscription=await registration.pushManager.getSubscription();
+      if(subscription){await apiRequest("/api/push/unsubscribe",{method:"POST",body:{endpoint:subscription.endpoint}});await subscription.unsubscribe();}
+      setPushEnabled(false);notify("Push reminders disabled on this device.");
+    }catch(error){notify(error.message);}
+  }
+  async function installApp(){notify("On iPhone: open in Safari → Share → Add to Home Screen. Then open LifeOS from the new icon.");}
+  function exportBackup(){
+    const payload={app:"LifeOS",version:3,exportedAt:new Date().toISOString(),data};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));
+    const anchor=document.createElement("a");anchor.href=url;anchor.download="lifeos-backup-"+TODAY()+".json";anchor.click();URL.revokeObjectURL(url);notify("Backup downloaded.");
+  }
+  function importBackup(event){
+    const file=event.target.files?.[0];if(!file)return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{const parsed=JSON.parse(reader.result);const restored=normalizeWorkspace(parsed.data||parsed);if(!window.confirm("Importing will merge this backup into your local workspace on next sync. Continue?"))return;setData(previous=>({
+        goals:mergeByNewest(previous.goals,restored.goals),tasks:mergeByNewest(previous.tasks,restored.tasks),habits:mergeByNewest(previous.habits,restored.habits),notes:mergeByNewest(previous.notes,restored.notes),
+        challenge:restored.challenge.updatedAt>=previous.challenge.updatedAt?restored.challenge:previous.challenge
+      }));notify("Backup imported locally.");}
+      catch{notify("That file is not a valid LifeOS backup.");}
+      finally{event.target.value="";}
     };
     reader.readAsText(file);
   }
-  function clearData() {
-    if (!window.confirm("Delete all LifeOS data from this browser? Export a backup first if you may need it.")) return;
-    setData({ ...emptyData }); setTheme("system"); notify("All local data cleared.");
-  }
-  async function installApp() {
-    if (installPrompt) {
-      installPrompt.prompt();
-      await installPrompt.userChoice;
-      setInstallPrompt(null);
-      return;
-    }
-    notify("iPhone: open this site in Safari → Share → Add to Home Screen.");
+  function clearLocalData(){
+    if(!window.confirm("Clear all locally stored LifeOS activity from this browser? This does not delete the cloud account."))return;
+    setData({...EMPTY});notify("Local workspace cleared.");
   }
 
-  return (
-    <div className="min-h-screen bg-[#f6f7f4] text-stone-900 dark:bg-[#171e18] dark:text-stone-100">
-      <Sidebar view={view} onNavigate={navigate} activeGoals={activeGoals} completedToday={tasksToday.filter((task) => task.done).length} />
-      <div className="min-h-screen lg:pl-[252px]">
-        <Topbar view={view} theme={theme} onThemeToggle={() => setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark")} onNavigate={navigate} onMenu={() => setMobileMenu((prev) => !prev)} />
-        {mobileMenu && <div className="fixed inset-0 z-40 bg-stone-950/40 lg:hidden" onClick={() => setMobileMenu(false)}><aside className="h-full w-[min(82vw,290px)] bg-white p-5 dark:bg-[#1c251e]" onClick={(e) => e.stopPropagation()}><div className="mb-7 flex items-center justify-between"><strong className="text-lg">LifeOS</strong><button onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={19} /></button></div>{[...NAVIGATION, { id: "settings", label: "Settings", icon: Settings2 }].map(({ id, label, icon: Icon }) => <button key={id} onClick={() => navigate(id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-[#29352b]"><Icon size={18} />{label}</button>)}</aside></div>}
-        <main className="mx-auto max-w-[1320px] px-4 pb-28 pt-7 sm:px-7 sm:pt-9 lg:px-10 lg:pb-12">
-          {view === "home" && <Dashboard data={data} onNavigate={navigate} onAddGoal={() => setGoalModal({})} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} />}
-          {view === "goals" && <GoalsPage goals={data.goals} onCreate={() => setGoalModal({})} onEdit={(goal) => setGoalModal({ ...goal })} onDelete={deleteGoal} onProgress={progressGoal} />}
-          {view === "today" && <TodayPage tasks={tasksToday} habits={data.habits} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} onAddHabit={addHabit} onToggleHabit={toggleHabit} onDeleteHabit={deleteHabit} />}
-          {view === "notes" && <NotesPage notes={data.notes} onAdd={() => setNoteModal(true)} onDelete={deleteNote} />}
-          {view === "settings" && <SettingsPage theme={theme} onTheme={setTheme} onExport={exportBackup} onImport={() => importRef.current?.click()} onClear={clearData} installAvailable={Boolean(installPrompt)} onInstall={installApp} />}
-        </main>
-      </div>
-      <MobileNav view={view} onNavigate={navigate} />
-      {goalModal && <GoalForm key={goalModal.id || "new-goal"} initial={goalModal.id ? goalModal : null} onSave={saveGoal} onClose={() => setGoalModal(null)} />}
-      {noteModal && <NoteForm onSave={saveNote} onClose={() => setNoteModal(false)} />}
-      <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={importBackup} />
-      {toast && <div role="status" aria-live="polite" className="safe-bottom fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 rounded-xl bg-stone-900 px-4 py-3 text-xs font-medium text-white shadow-xl dark:bg-stone-100 dark:text-stone-900 lg:bottom-6">{toast}</div>}
+  const renderedGoals=visible(data.goals);
+  const renderedTasks=visible(data.tasks).filter(task=>task.date===TODAY());
+  const renderedHabits=visible(data.habits);
+  const renderedNotes=visible(data.notes);
+
+  return <div className="min-h-screen bg-[#f4f7f1] text-stone-900 dark:bg-[#172019] dark:text-stone-100">
+    <Sidebar view={view} account={account} onNavigate={navigate} onAccount={()=>setAccountOpen(true)} />
+    <div className="min-h-screen lg:pl-[252px]">
+      <Topbar view={view} account={account} syncStatus={syncStatus} onAccount={()=>setAccountOpen(true)} theme={theme} onTheme={()=>setTheme(current=>current==="dark"?"light":"dark")} onMenu={()=>setMobileMenu(value=>!value)} />
+      {mobileMenu&&<div className="fixed inset-0 z-40 bg-[#101710]/45 lg:hidden" onClick={()=>setMobileMenu(false)}><aside className="h-full w-[min(82vw,290px)] bg-white p-5 dark:bg-[#1c281f]" onClick={event=>event.stopPropagation()}><div className="mb-7 flex items-center justify-between"><strong className="text-lg font-extrabold">LifeOS</strong><button onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>{[...MAIN_NAV,...(isAdmin?[{id:"admin",label:"Admin requests",icon:Users}]:[])].map(({id,label,icon:Icon})=><button key={id} onClick={()=>navigate(id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs font-bold text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-[#29392c]"><Icon size={17}/>{label}</button>)}<button onClick={()=>{setMobileMenu(false);setAccountOpen(true);}} className="mt-4 flex w-full items-center gap-3 border-t border-stone-100 px-3 pt-4 text-left text-xs font-bold dark:border-[#344137]"><UserRound size={17}/> Account / LifeOS ID</button></aside></div>}
+      <main className="mx-auto max-w-[1320px] px-4 pb-28 pt-7 sm:px-7 sm:pt-9 lg:px-10 lg:pb-12">
+        {account?.status==="pending"&&<div className="mb-5 flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-2.5"><Clock3 size={15} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300"/><p className="text-[11px] leading-5 text-amber-800 dark:text-amber-200"><strong>ID {account.publicId} is awaiting admin approval.</strong> Your work is saving locally; cloud sync activates after approval.</p></div><button onClick={refreshAccount} className="self-start text-[10px] font-extrabold text-amber-800 underline dark:text-amber-200">Check status</button></div>}
+        {account?.status==="rejected"&&<div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">Your LifeOS ID request was declined. Your local workspace is still available on this device.</div>}
+        {!auth.serverAvailable&&<div className="mb-5 flex items-center gap-2 rounded-xl border border-stone-200 bg-white/70 px-3 py-2.5 text-[10px] text-stone-500 dark:border-[#344137] dark:bg-[#1d2a20] dark:text-stone-400"><CloudOff size={13}/> Offline / server unavailable · Local saving is active.</div>}
+        {view==="home"&&<Dashboard data={data} onNavigate={navigate} onStartChallenge={startChallenge} onCheckin={checkinChallenge} onAddGoal={()=>setGoalModal({})} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask}/>}
+        {view==="goals"&&<GoalsPage goals={renderedGoals} onCreate={()=>setGoalModal({})} onEdit={goal=>setGoalModal({...goal})} onDelete={deleteGoal} onProgress={progressGoal}/>}
+        {view==="today"&&<TodayPage tasks={renderedTasks} habits={renderedHabits} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} onAddHabit={addHabit} onToggleHabit={toggleHabit} onDeleteHabit={deleteHabit}/>}
+        {view==="notes"&&<NotesPage notes={renderedNotes} onCreate={()=>setNoteModal(true)} onDelete={deleteNote}/>}
+        {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onDisablePush={disablePush} pushEnabled={pushEnabled} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences}/>}
+        {view==="admin"&&isAdmin&&<AdminPage requests={adminRequests} loading={adminLoading} error={adminError} onRefresh={loadAdminRequests} onDecision={decideRequest}/>}
+        {view==="admin"&&!isAdmin&&<EmptyState icon={ShieldCheck} title="Admin access only" detail="This section is available only to the single configured LifeOS administrator."/>}
+        <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-4 text-[9px] text-stone-400 dark:border-[#303b31]"><span>LifeOS · One day at a time</span><span>{isApproved?"Private cloud account":"Local-first workspace"} · Your data, your pace</span></div>
+      </main>
     </div>
-  );
+    <MobileNav view={view} account={account} onNavigate={next=>{if(next==="admin"&&isAdmin){navigate("admin");return;}navigate(next);}} />
+    {accountOpen&&<AccountDialog account={account} serverAvailable={auth.serverAvailable} syncStatus={syncStatus} onClose={()=>setAccountOpen(false)} onSuccess={handleAuthSuccess} onLogout={logout} onRefresh={refreshAccount}/>}
+    {goalModal&&<GoalDialog key={goalModal.id||"new-goal"} initial={goalModal.id?goalModal:null} onSave={saveGoal} onClose={()=>setGoalModal(null)}/>}
+    {noteModal&&<NoteDialog onSave={saveNote} onClose={()=>setNoteModal(false)}/>}
+    <input type="file" accept="application/json,.json" className="hidden" id="lifeos-import" onChange={importBackup}/>
+    {toast&&<div role="status" aria-live="polite" className="safe-bottom fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 rounded-xl bg-stone-900 px-4 py-3 text-[11px] font-semibold text-white shadow-xl dark:bg-stone-100 dark:text-stone-900 lg:bottom-6">{toast}</div>}
+  </div>;
+}
+
+function mergeByNewest(current, incoming) {
+  const map = new Map(current.map(item=>[item.id,item]));
+  for (const item of incoming) {
+    const existing = map.get(item.id);
+    if (!existing || (Number(item.updatedAt)||0) >= (Number(existing.updatedAt)||0)) map.set(item.id,item);
+  }
+  return [...map.values()];
 }
