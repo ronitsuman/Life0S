@@ -1,72 +1,76 @@
-# LifeOS — your personal goal companion
+# LifeOS — React + Tailwind PWA
 
-A lightweight, iPhone-first Progressive Web App (PWA) for capturing goals, planning today's actions, and keeping personal notes. The interface is Hinglish-first and adapts to the device's light/dark appearance.
+LifeOS is an iPhone-first personal planning Progressive Web App built with **JavaScript, React, Vite and Tailwind CSS**.
 
-See [APP-GUIDE.md](./APP-GUIDE.md) for the full feature list, implementation map, data model, and limitations.
+## Features
 
-## Features in this MVP
+- Goals with category, priority, target date, notes and progress.
+- Today's checklist with completion controls.
+- Repeatable daily habits.
+- Personal notes.
+- Adaptive system theme plus manual light/dark modes.
+- Local-first persistence and JSON backup/restore.
+- Installable PWA with an offline app shell.
+- Responsive mobile bottom navigation and desktop sidebar.
 
-- **Goals:** create goals with an area, priority, target date, notes, and progress.
-- **Today:** add small daily actions and mark them complete.
-- **Notes:** save quick thoughts and plans.
-- **Offline-first:** the app shell is cached and your data is saved in this browser.
-- **Backup & restore:** export all data to JSON and import it later on another device/browser.
-- **Installable:** add it to an iPhone Home Screen or install it in supported browsers.
-- **Adaptive theme:** follows the device appearance, with manual light/dark options.
+## Tech stack
+
+| Technology | Usage |
+| --- | --- |
+| JavaScript | App logic |
+| React 19 | Component-based UI and state |
+| Vite 8 | Development server and production build |
+| Tailwind CSS 4 | Utility-first responsive styling |
+| Lucide React | Interface icons |
+| GitHub Actions | Build and deploy to GitHub Pages |
 
 ## Run locally
 
-No build step or package manager is required. Serve the repository over HTTP:
+Requires Node.js 22.12+ (Node 24 is used in deployment).
 
 ```bash
-python -m http.server 8080
+npm install
+npm run dev
 ```
 
-Then open `http://localhost:8080`.
+Create a production build:
 
-Opening `index.html` directly with a `file://` URL will not enable service workers or PWA installation.
+```bash
+npm run build
+npm run preview
+```
 
-## Publish with GitHub Pages
+## GitHub Pages
 
-The workflow at `.github/workflows/deploy.yml` deploys the static site after each push to `main`.
+This repository is published under `https://ronitsuman.github.io/Life0S/`, so `vite.config.js` sets the Vite base path to `/Life0S/`.
 
-1. Open the repository's **Settings → Pages**.
-2. Under **Build and deployment**, choose **GitHub Actions** as the source and save the setting. This one-time activation must be done by a repository administrator.
-3. Open **Actions** and re-run the latest **Deploy LifeOS to GitHub Pages** workflow (or push a new commit to `main`).
-4. Confirm that the workflow finishes successfully. The connected GitHub integration cannot activate Pages itself because GitHub rejects that account-level setting change.
-5. After it succeeds, the site will be available at:
-   `https://ronitsuman.github.io/Life0S/`
+One-time repository configuration:
 
-The first deployment can take a few minutes. The workflow is committed, but a live URL should only be treated as ready after the Pages workflow succeeds.
+1. Open **Settings → Pages**.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions** and save.
+3. Open **Actions** and verify the **Deploy LifeOS to GitHub Pages** workflow.
+4. After a successful deployment, visit https://ronitsuman.github.io/Life0S/.
 
-## iPhone installation
-
-1. Open the published HTTPS URL in **Safari**.
-2. Tap **Share** → **Add to Home Screen**.
-3. Confirm **Add**. Launch LifeOS from the new Home Screen icon.
+The workflow installs npm dependencies, runs the Vite production build, then deploys the generated `dist/` directory. The connected GitHub integration cannot change the Pages setting, so the one-time source selection must be done by a repository administrator.
 
 ## Data and privacy
 
-- Goal, task, note, and theme data is stored in this browser's `localStorage`.
-- Data is not uploaded to a server by the default configuration.
-- Use **Settings → Export backup** regularly. Keep the JSON file somewhere safe.
-- Clearing Safari/site data or using a different browser/device can remove or hide local data. Import your backup to move data.
-- Do not store passwords, financial account details, or highly sensitive records in notes.
-
-## Cloud sync status
-
-The first version is local-first. The app keeps its storage boundary small and does **not** pretend cloud sync is active. A cloud sync provider and account configuration still need to be selected and configured before data can sync across devices. JSON export/import is available now as a portable backup.
+The app stores goals, tasks, habits, notes and theme in this browser's `localStorage`. It does not currently connect to a backend, provide user login, or sync across devices. Use **Settings → Export JSON** before moving devices or clearing browser data.
 
 ## Project structure
 
-- `index.html` — app shell and dialogs
-- `styles.css` — responsive interface and theme tokens
-- `app.js` — goals, daily actions, notes, local persistence, backup/restore
-- `manifest.webmanifest` — install metadata
-- `sw.js` — offline app-shell caching
-- `icon.svg` — app icon
-- `.github/workflows/deploy.yml` — GitHub Pages deployment
+- `index.html` — Vite HTML entry point
+- `src/main.jsx` — React root
+- `src/App.jsx` — pages, components, state and application logic
+- `src/index.css` — Tailwind CSS entry and global styles
+- `vite.config.js` — React and Tailwind plugins plus GitHub Pages base path
+- `public/manifest.webmanifest` — PWA install metadata
+- `public/sw.js` — offline shell caching
+- `public/icon.svg` — app icon
+- `.github/workflows/deploy.yml` — production build and Pages deployment
 
-## MVP limits
+See [APP-GUIDE.md](./APP-GUIDE.md) for the user features and implementation notes.
 
-This is a client-only PWA. There is no backend, shared family space, user login, push notification service, or automatic cloud sync yet. Those features need a backend and explicit access-control rules; they should not be simulated in the browser.
+## Current MVP limitations
+
+No backend, authentication, cloud sync, cross-device merge, push notifications, or historical habit streak calendar is included yet. The app is local-first and offers JSON backup/restore.
