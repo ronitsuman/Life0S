@@ -41,7 +41,7 @@ function scheduledNow(reminder, clock) {
   const start = minuteOfDay(reminder.startTime);
   const end = minuteOfDay(reminder.endTime);
   const now = clock.hour * 60 + clock.minute;
-  const interval = Math.max(5, Math.min(10080, Number(reminder.intervalMinutes) || 60));
+  const interval = Math.max(5, Math.min(720, Number(reminder.intervalMinutes) || 60));
   return now >= start && now < end && (now - start) % interval === 0;
 }
 
