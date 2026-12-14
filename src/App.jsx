@@ -523,7 +523,7 @@ function ReminderEditor({ initial, onSave, onClose }) {
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Reminder title"><input className={inputClass} required maxLength={80} value={form.title} onChange={event=>update("title",event.target.value)} placeholder="e.g. Take a short break" /></Field>
-        <Field label="Repeat every" hint="Choose 5 minutes to 7 days."><div className="flex items-center gap-2"><input className={inputClass} type="number" min="5" max="10080" step="5" required value={form.intervalMinutes} onChange={event=>update("intervalMinutes",event.target.value)} /><span className="shrink-0 text-[10px] font-semibold text-stone-400">minutes</span></div></Field>
+        <Field label="Repeat every" hint="Choose 5 minutes to 12 hours."><div className="flex items-center gap-2"><input className={inputClass} type="number" min="5" max="720" step="5" required value={form.intervalMinutes} onChange={event=>update("intervalMinutes",event.target.value)} /><span className="shrink-0 text-[10px] font-semibold text-stone-400">minutes</span></div></Field>
       </div>
       <Field label="Message"><textarea className={inputClass+" resize-y"} rows={2} maxLength={240} value={form.message} onChange={event=>update("message",event.target.value)} placeholder="A small reminder to bring you back to what matters…" /></Field>
       <div className="grid grid-cols-2 gap-3">
