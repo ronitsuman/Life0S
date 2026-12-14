@@ -2,6 +2,8 @@
 
 A lightweight, iPhone-first Progressive Web App (PWA) for capturing goals, planning today's actions, and keeping personal notes. The interface is Hinglish-first and adapts to the device's light/dark appearance.
 
+See [APP-GUIDE.md](./APP-GUIDE.md) for the full feature list, implementation map, data model, and limitations.
+
 ## Features in this MVP
 
 - **Goals:** create goals with an area, priority, target date, notes, and progress.
@@ -29,9 +31,10 @@ Opening `index.html` directly with a `file://` URL will not enable service worke
 The workflow at `.github/workflows/deploy.yml` deploys the static site after each push to `main`.
 
 1. Open the repository's **Settings → Pages**.
-2. Under **Build and deployment**, choose **GitHub Actions** as the source if it is not already selected.
-3. Open **Actions** and check the latest **Deploy LifeOS to GitHub Pages** run.
-4. After it succeeds, the site will be available at:
+2. Under **Build and deployment**, choose **GitHub Actions** as the source and save the setting. This one-time activation must be done by a repository administrator.
+3. Open **Actions** and re-run the latest **Deploy LifeOS to GitHub Pages** workflow (or push a new commit to `main`).
+4. Confirm that the workflow finishes successfully. The connected GitHub integration cannot activate Pages itself because GitHub rejects that account-level setting change.
+5. After it succeeds, the site will be available at:
    `https://ronitsuman.github.io/Life0S/`
 
 The first deployment can take a few minutes. The workflow is committed, but a live URL should only be treated as ready after the Pages workflow succeeds.
