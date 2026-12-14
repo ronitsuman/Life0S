@@ -222,6 +222,7 @@ function Topbar({ view, account, syncStatus, onAccount, onTheme, theme, onMenu }
       <div className="hidden sm:block">
         {syncStatus === "synced" ? <StatusPill kind="cloud"><Cloud size={11} /> Synced</StatusPill> :
           syncStatus === "syncing" ? <StatusPill kind="pending"><RefreshCw size={11} className="animate-spin" /> Syncing</StatusPill> :
+          syncStatus === "read-only" ? <StatusPill kind="danger"><LockKeyhole size={11}/> View only</StatusPill> :
           account?.status === "pending" ? <StatusPill kind="pending"><Clock3 size={11} /> Awaiting approval</StatusPill> :
           <StatusPill kind="local"><CloudOff size={11} /> Local mode</StatusPill>}
       </div>
@@ -524,7 +525,7 @@ function ReminderEditor({ initial, onSave, onClose }) {
       return setError("Use a secure HTTPS link for your image or video.");
     }
     if (!form.daysOfWeek.length) return setError("Choose at least one day.");
-    onSave({ ...form, intervalMinutes: Number(form.intervalMinutes) });
+    onSave({ ...form, anchorDate: TODAY(), intervalMinutes: Number(form.intervalMinutes) });
   }
   return <AppModal title={initial ? "Edit your reminder" : "Create a reminder"} eyebrow="YOUR PERSONAL RHYTHM" onClose={onClose} width="max-w-xl">
     <form onSubmit={submit} className="space-y-4">
