@@ -28,7 +28,7 @@ await mongoose.connect(MONGODB_URI,{tls:IS_PRODUCTION||MONGODB_URI.startsWith("m
 await Promise.all([User.createIndexes(),Workspace.createIndexes(),PushSubscription.createIndexes(),ReminderDispatch.createIndexes()]);
 console.log("LifeOS database connection and indexes are ready.");
 const app=express();app.disable("x-powered-by");if(IS_PRODUCTION)app.set("trust proxy",1);
-app.use(helmet({contentSecurityPolicy:{useDefaults:true,directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],imgSrc:["'self'","data:"],fontSrc:["'self'","data:"],connectSrc:["'self'"],workerSrc:["'self'"],manifestSrc:["'self'"],objectSrc:["'none'"],baseUri:["'self'"],frameAncestors:["'none'"]}},crossOriginEmbedderPolicy:false}));
+app.use(helmet({contentSecurityPolicy:{useDefaults:true,directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],imgSrc:["'self'","data:","https:"],mediaSrc:["'self'","https:"],fontSrc:["'self'","data:"],connectSrc:["'self'"],workerSrc:["'self'"],manifestSrc:["'self'"],objectSrc:["'none'"],baseUri:["'self'"],frameAncestors:["'none'"]}},crossOriginEmbedderPolicy:false}));
 app.use(express.json({limit:"1mb"}));app.use("/api",sameOriginMutation(parsedOrigin.origin));
 app.use(session({
  name:IS_PRODUCTION?"__Host-lifeos.sid":"lifeos.sid",secret:SESSION_SECRET,
