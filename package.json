@@ -15,7 +15,7 @@
     "start": "node server/index.js",
     "admin:create": "node server/scripts/create-admin.js",
     "push:keys": "node server/scripts/generate-vapid.js",
-    "check": "node --check server/index.js && node --check server/routes/auth.js && node --check server/routes/admin.js && node --check server/routes/workspace.js && node --check server/routes/push.js && node --check server/push/reminders.js && node --check server/utils/workspace.js",
+    "check": "node --check server/index.js && node --check server/middleware/security.js && node --check server/models/User.js && node --check server/models/Workspace.js && node --check server/models/PushSubscription.js && node --check server/models/ReminderDispatch.js && node --check server/routes/auth.js && node --check server/routes/admin.js && node --check server/routes/workspace.js && node --check server/routes/push.js && node --check server/push/reminders.js && node --check server/scripts/create-admin.js && node --check server/scripts/generate-vapid.js && node --check server/tests/workspace.test.js && node --check server/utils/workspace.js && node --check src/api.js",
     "test": "node --test server/tests/*.test.js"
   },
   "dependencies": {
