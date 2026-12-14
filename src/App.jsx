@@ -784,15 +784,27 @@ export default function App() {
 
   useEffect(()=>{
     if(!isApproved){syncReady.current=false;setSyncStatus(account?.status==="pending"?"pending":"local");return;}
-    let alive=true;syncReady.current=false;setSyncStatus("syncing");
-    apiRequest("/api/workspace/sync",{method:"POST",body:{data:dataRef.current}})
-      .then(response=>{if(!alive)return;setData(normalizeWorkspace(response.data));syncReady.current=true;setSyncStatus("synced");setLastSync(new Date());})
-      .catch(error=>{if(!alive)return;setSyncStatus(error.status===0?"offline":"error");notify(error.message);});
+    let alive=true;syncReady.current=false;setSyncStatus(canTrack?"syncing":"read-only");
+    const load=canTrack
+      ? apiRequest("/api/workspace/sync",{method:"POST",body:{data:dataRef.current}})
+      : apiRequest("/api/workspace");
+    load.then(response=>{
+      if(!alive)return;
+      const merged=canTrack?normalizeWorkspace(response.data):mergeLocalWorkspaces(dataRef.current,response.data);
+      setData(merged);
+      syncReady.current=canTrack;
+      setSyncStatus(canTrack?"synced":"read-only");
+      setLastSync(new Date());
+    }).catch(error=>{
+      if(!alive)return;
+      setSyncStatus(error.status===0?"offline":error.code==="SUBSCRIPTION_REQUIRED"?"read-only":"error");
+      notify(error.message);
+    });
     return()=>{alive=false;};
-  },[account?.id,isApproved]);
+  },[account?.id,isApproved,canTrack]);
 
   useEffect(()=>{
-    if(!isApproved||!syncReady.current)return;
+    if(!isApproved||!canTrack||!syncReady.current)return;
     clearTimeout(syncTimer.current);
     syncTimer.current=setTimeout(async()=>{
       try{
@@ -801,10 +813,10 @@ export default function App() {
         const next=normalizeWorkspace(response.data);
         if(JSON.stringify(next)!==JSON.stringify(dataRef.current))setData(next);
         setSyncStatus("synced");setLastSync(new Date());
-      }catch(error){setSyncStatus(error.status===0?"offline":"error");}
+      }catch(error){setSyncStatus(error.status===0?"offline":error.code==="SUBSCRIPTION_REQUIRED"?"read-only":"error");}
     },1200);
     return()=>clearTimeout(syncTimer.current);
-  },[data,isApproved]);
+  },[data,isApproved,canTrack]);
 
   useEffect(()=>{
     const preferences=isApproved?account?.preferences||{}:localReminders;
