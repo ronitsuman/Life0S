@@ -1,18 +1,43 @@
 # LifeOS — React, Tailwind and MongoDB Atlas
 
-LifeOS is a mobile-first personal operating system for goals, daily actions, habits, notes and a guided 35-check-in challenge. It is built with JavaScript, React, Vite, Tailwind CSS and a Node/Express API.
+LifeOS is a mobile-first personal operating system for goals, daily actions, habits, notes and a guided 35-check-in journey. It uses JavaScript, React, Vite, Tailwind CSS and a Node/Express API.
+
+## Plans and tracking access
+
+| Capability | Guest / free trial | Approved free account after trial | Premium |
+| --- | --- | --- | --- |
+| Tracking and edits | First 5 days on this browser | View-only | Unlimited while active |
+| Saved data | Local browser workspace | Existing data stays viewable/exportable | Local + private cloud sync |
+| Standard reminder | One standard reminder | Disabled after trial expiry | Available |
+| Custom reminder schedules | — | — | Up to 20 reminders |
+| Reminder interval | Standard hourly preset | — | 5 minutes to 7 days |
+| Reminder content | Text | — | Text, image or video |
+| Delivery | In-app / optional device alert | — | Phone push and/or in-app pop-up |
+
+The guest trial starts on first use in a browser. Because a guest has no verified identity, clearing browser storage can reset that local-only trial. Approved accounts receive a server-controlled five-day trial starting when the administrator approves the ID.
+
+When a trial expires, saved content is not automatically deleted. The app becomes read-only: existing data can be viewed and exported, but users cannot add/edit activity or sync new changes until Premium is activated.
 
 ## What is included
 
-- **Local-first use:** goals, actions, habits, notes and the 35-day journey save in the browser immediately.
-- **ID requests:** register with email and password to receive a generated LifeOS ID. New IDs start as pending.
-- **Single-admin approval:** one configured administrator can approve or reject pending IDs.
-- **Per-ID cloud data:** only approved accounts can read or sync their private workspace in MongoDB Atlas.
-- **Offline recovery:** unsynced changes remain on the device and can sync after the approved account reconnects.
-- **35-day reset:** 35 daily check-ins; missed days do not erase earlier check-ins.
-- **Hourly reminders:** local in-app nudges while LifeOS is open; background Web Push after account approval and device subscription.
-- **PWA:** installable Home Screen app with app-shell caching and a push-notification service worker.
-- **Backup:** export and import a JSON copy of local workspace data.
+- Goals with category, priority, target date, notes and progress.
+- Today's checklist and repeatable habits.
+- Personal notes and a 35-check-in challenge.
+- Unique LifeOS ID request and single-admin approval.
+- Private per-account MongoDB Atlas workspace after approval.
+- Local-first saving, offline recovery and JSON backup.
+- Premium custom reminder schedules with weekdays, active hours, interval and delivery type.
+- PWA Home Screen installation with a push-notification service worker.
+
+## Reminder behaviour
+
+Premium users can create up to 20 reminders. Each reminder supports an interval from 5 minutes to 7 days, start/end time, selected weekdays, text/image/video content and one or both delivery channels: phone notification and in-app pop-up.
+
+A screen pop-up only appears while LifeOS is open. Background phone alerts need an approved account, an enabled push subscription on that device and VAPID keys configured on the server.
+
+Browser/OS notifications are not a media player. Supported browsers may show an image preview in the notification. Video reminders open inside LifeOS after the user taps the notification. Media is currently supplied by HTTPS URL; direct file upload/storage is not implemented.
+
+Free users receive only the standard hourly reminder during their five-day trial. Premium custom reminder settings are checked on the server and are not available through the free API.
 
 ## Tech stack
 
@@ -27,20 +52,18 @@ LifeOS is a mobile-first personal operating system for goals, daily actions, hab
 | Validation | Zod |
 | Security | Helmet, same-origin mutation guard, rate limiting, HttpOnly cookies |
 | Push | Web Push / VAPID, node-cron |
-| Hosting | Render Blueprint (single-origin web service) |
+| Hosting | Render Blueprint, single-origin web service |
 
 ## Local development
 
-Requires Node.js 24 and access to a MongoDB database. For local development, copy .env.example to .env, then set a development MongoDB connection string and a random session secret. Keep .env out of Git.
+Requires Node.js 24 and a MongoDB database. Copy .env.example to .env, add a development MongoDB connection string and a random session secret. Never commit .env.
 
 ~~~bash
 npm install
 npm run dev:full
 ~~~
 
-Vite serves the UI on http://localhost:5173 and proxies /api to the Express server on http://localhost:3001.
-
-Useful checks:
+Vite serves the UI at http://localhost:5173 and proxies /api to Express on http://localhost:3001.
 
 ~~~bash
 npm run check
@@ -52,27 +75,26 @@ npm run preview
 ## MongoDB Atlas setup
 
 1. Create an Atlas project and cluster.
-2. Create a dedicated database user for LifeOS. Grant the minimum required role, normally readWrite on the LifeOS database only.
-3. Add the Render service's outbound IP addresses to the Atlas Network Access list. Do not use 0.0.0.0/0 as a shortcut.
-4. Copy the Atlas mongodb+srv connection string into the Render environment variable MONGODB_URI. URL-encode special characters in the database user's password.
-5. Production startup explicitly requires an Atlas SRV URI and enables TLS.
+2. Create a dedicated database user with only the required readWrite role on the LifeOS database.
+3. Add the Render service's outbound IP addresses to Atlas Network Access. Do not use 0.0.0.0/0 as a shortcut.
+4. Put the Atlas mongodb+srv:// URI in the Render secret MONGODB_URI. URL-encode special characters in the database user's password.
+5. Production startup requires an Atlas SRV URI and enables TLS.
 
-Never put MONGODB_URI, a database password, session secret or VAPID private key in React code, a VITE_* variable, or a committed file.
+Never put MONGODB_URI, a database password, session secret or VAPID private key in React code, a VITE_* variable or a committed file.
 
 ## Deploy the full app to Render
 
-GitHub Pages only serves static files and cannot host the Node API or server-side session store. LifeOS now uses a single-origin Node service so the app and /api share one HTTPS origin.
+GitHub Pages only serves static files and cannot host the Node API or server-side sessions. LifeOS uses a single-origin Node service so the app and /api share one HTTPS origin.
 
-1. In Render, choose **New → Blueprint** and connect this repository: ronitsuman/Life0S.
-2. Render reads render.yaml and creates the lifeos web service. The Blueprint uses the Starter plan so the hourly scheduler is not suspended by free-tier spin-down.
+1. In Render, choose **New → Blueprint** and connect ronitsuman/Life0S.
+2. Render reads render.yaml and creates the lifeos web service. It uses an always-on Starter plan so the hourly scheduler is not suspended by free-tier spin-down.
 3. Set MONGODB_URI to the Atlas connection string. Render generates SESSION_SECRET.
-4. Deploy. Wait for the service health check /api/health to report healthy.
-5. The server uses Render's RENDER_EXTERNAL_URL to determine its own HTTPS origin. You do not need a second frontend/API domain.
-6. Open the Render service URL and request the first LifeOS ID only after the administrator has been bootstrapped.
+4. Wait for /api/health to report healthy.
+5. The server uses Render's RENDER_EXTERNAL_URL as its HTTPS origin.
 
-### Create the single administrator
+## Create the single administrator
 
-Run the admin bootstrap script once from the Render service shell or a secure one-off command. Supply the admin identity and a strong password (at least 16 characters):
+Run once from the Render shell or a secure one-off command. Use a unique password of at least 16 characters:
 
 ~~~bash
 ADMIN_EMAIL="admin@example.com" \
@@ -81,49 +103,50 @@ ADMIN_PASSWORD="use-a-unique-strong-password-here" \
 npm run admin:create
 ~~~
 
-The script connects to Atlas, creates required user indexes, creates/promotes the configured account to LIFE-ADMIN, and marks it approved. A partial unique database index prevents a second admin role. Do not commit the admin password. Remove any temporary environment variable containing it after bootstrap.
+This creates/promotes the configured account to LIFE-ADMIN. A unique partial index prevents a second admin role. Do not commit the password or leave it in temporary environment variables after bootstrap.
 
-Sign in with this admin email and password. The **Admin requests** page displays pending ID requests. Approving a request unlocks that account's cloud workspace; rejecting it leaves the person's local-only workspace available.
+The admin approves new IDs and can grant 30-day Premium from the admin screen after independently verifying payment. This is a manual activation path; it does not itself collect or verify payment.
 
-### Enable background hourly push
+## Enable background alerts
 
-Local reminders can display while LifeOS is open without VAPID. Background push while the app is closed needs server VAPID keys:
+Generate VAPID keys:
 
 ~~~bash
 npm run push:keys
 ~~~
 
-Add the generated VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT to the Render service's environment settings. Never commit the private key. Restart the service after adding them.
+Add VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT to Render environment secrets. Never commit the private key.
 
-A signed-in, approved user then opens **Settings → Hourly reset reminders → Enable notifications** on each device. On iPhone, first add LifeOS to the Home Screen from Safari and then open the installed app before granting notification permission. iOS Web Push is supported for Home Screen web apps on iOS/iPadOS 16.4 and later.
-
-Default reminder window: 09:00 to 21:00 in the account time zone (default Asia/Kolkata). Users can change the window or disable reminders. The scheduler sends no more than one push per account per local hour.
+An approved Premium user opens **Settings → Custom reminders** and enables phone notifications on each device. On iPhone, first add LifeOS to the Home Screen from Safari and open the installed app before granting notification permission.
 
 ## Authentication and data flow
 
-1. Registration validates the request, hashes the password with bcrypt and creates a pending user. The generated LifeOS ID is unique.
-2. Login regenerates a server-side session. The browser receives only an opaque HttpOnly cookie; it does not receive a JWT or database credential.
-3. Pending/rejected accounts can use their local browser workspace. Protected cloud routes return 403 APPROVAL_REQUIRED.
-4. The sole admin signs in and approves the request.
-5. The approved account syncs to a MongoDB Workspace document whose userId is taken from the authenticated server session, never from a client-supplied ID.
-6. Local and cloud records are merged by item ID and update timestamp; deletions are kept as tombstones to avoid deleted items being resurrected by another device.
+1. Registration validates the request, hashes the password with bcrypt and creates a pending user with a generated LifeOS ID.
+2. Login regenerates a server-side session. The browser receives only an opaque HttpOnly cookie.
+3. Guest and pending users work locally. An approved account gets a server-controlled five-day free trial.
+4. When the trial ends, the UI becomes read-only and the sync write route returns 402 SUBSCRIPTION_REQUIRED.
+5. The sole administrator can approve an ID and later activate Premium after payment verification.
+6. Approved accounts sync into a MongoDB Workspace whose userId comes only from the authenticated server session.
+7. Local and cloud records merge by item ID and update timestamp; deletions remain as tombstones.
 
-See APP-GUIDE.md for the API routes, models, components and security details.
+See APP-GUIDE.md for the component map, collections, APIs and entitlement rules.
 
 ## Security notes
 
-- Password hashes are stored server-side; plaintext passwords are never stored in browser data.
-- Session records live in MongoDB, not in the cookie. Production cookies are Secure, HttpOnly, SameSite=Lax, host-only and use the __Host- prefix.
-- Mutating API requests must have the exact same origin. API responses are marked no-store.
-- Helmet security headers, input validation, request limits, login rate limiting and server-side role checks are applied.
-- The database connection uses TLS. Restrict Atlas network access to the service's outbound addresses.
-- Each workspace query is scoped to the authenticated MongoDB user ID. A user cannot choose another account's workspace ID in the request.
-- The single-admin role is protected by a partial unique index and admin routes require both an approved session and the admin role.
+- Password hashes stay on the server; plaintext passwords are not stored in browser data.
+- Production session cookies are Secure, HttpOnly, SameSite=Lax, host-only and use the __Host- prefix. Session records are stored in MongoDB.
+- Mutating API requests must have the exact same origin. API responses are Cache-Control: no-store.
+- Helmet headers, input validation, body limits, login rate limiting and server-side role checks are applied.
+- Atlas connections use TLS. Restrict Atlas network access to the service's outbound addresses.
+- Workspace queries use the authenticated MongoDB user ID, not a client-provided ID.
+- The admin role is protected by a partial unique index.
 
-## Current limitations — be clear about these
+## Current limitations
 
-- This repository contains the implementation and deployment configuration, but production is **not live until Render is connected, Atlas credentials are configured and the first admin is bootstrapped**.
-- No email verification, password-reset flow or admin email alert is included yet. Admin requests appear in the in-app approval inbox.
-- Background push requires VAPID configuration and a user permission grant on each device.
-- Offline updates remain local until the approved account reconnects and sync succeeds. JSON backup is still recommended.
-- The 35-day challenge is 35 check-ins, not an enforced 35-calendar-day deadline.
+- **Production is not live yet.** Render must be connected, Atlas configured and the first admin bootstrapped.
+- **Payment checkout is not integrated.** Premium can currently be activated manually by the admin after a payment is verified elsewhere. No price is configured in this repository.
+- No email verification, password reset, automated receipt verification or admin email alert yet.
+- Guest trial enforcement is browser-local and can reset if the user clears site data. Signed-in approved account trial expiry is server-controlled.
+- Background push requires VAPID configuration and user permission on each device. Popup-only alerts work only while the app is open.
+- Image/video reminder media must be publicly reachable by HTTPS URL; direct uploads are not implemented.
+- Offline edits stay local until an approved, entitled account reconnects. Export JSON backups regularly.
