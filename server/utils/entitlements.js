@@ -29,7 +29,7 @@ export function getPublicEntitlements(user, now = new Date()) {
     trialActive: trial,
     canTrack: premium || trial,
     readOnly: !premium && !trial,
-    historyDays: premium ? null : 5,
+    freeTrialDays: FREE_TRIAL_DAYS,
     reminderCustomisation: premium,
     reminderLimit: premium ? 20 : 1
   };
