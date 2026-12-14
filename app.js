@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const STORAGE_KEY = 'lifeos-data-v1';
-  const todayKey = () => new Date().toISOString().slice(0, 10);
+  const todayKey = () => { const date = new Date(); const year = date.getFullYear(); const month = String(date.getMonth() + 1).padStart(2, '0'); const day = String(date.getDate()).padStart(2, '0'); return year + '-' + month + '-' + day; };
   const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2);
   const defaultState = () => ({ goals: [], tasks: [], habits: [], notes: [], theme: 'system' });
   let state = loadState();
@@ -93,7 +93,7 @@
     const active = goals.length;
     const average = active ? Math.round(goals.reduce((sum, goal) => sum + (Number(goal.progress) || 0), 0) / active) : 0;
     const action = '<button class="button button-primary" data-action="new-goal">＋ Add a goal</button>';
-    return heading('TUESDAY, DECEMBER 15', 'A little progress, every day.', 'Good things take time. Bas aaj ka next step le lo.', action) +
+    return heading(prettyDate().toUpperCase(), 'A little progress, every day.', 'Good things take time. Bas aaj ka next step le lo.', action) +
       '<section class="hero-card"><div class="hero-copy"><small>YOUR SPACE. YOUR PACE.</small><h2>Build a life that feels like yours.</h2><p>Focus on what matters. One small action at a time.</p></div><div class="hero-date"><strong>' + new Date().getDate() + '</strong><span>' + new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(new Date()) + '</span></div></section>' +
       '<section class="stats-grid">' +
         '<article class="stat-card"><div class="stat-top"><span>Active goals</span><span class="stat-icon">◎</span></div><div class="stat-number">' + active + '</div><div class="stat-sub">Things you are working towards</div></article>' +
