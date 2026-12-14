@@ -1008,9 +1008,21 @@ export default function App() {
   }
   async function syncNow(){
     if(!isApproved){notify("Cloud sync starts after admin approval.");return;}
+    if(!canTrack){setUpgradeOpen(true);return;}
     setSyncStatus("syncing");
     try{const response=await apiRequest("/api/workspace/sync",{method:"POST",body:{data:dataRef.current}});syncReady.current=true;const merged=normalizeWorkspace(response.data);if(JSON.stringify(merged)!==JSON.stringify(dataRef.current))setData(merged);setSyncStatus("synced");setLastSync(new Date());notify("Your workspace is synced.");}
     catch(error){setSyncStatus(error.status===0?"offline":"error");notify(error.message);}
+  }
+  async function savePremiumReminders(reminders){
+    if(!isPremium){setUpgradeOpen(true);throw new Error("Premium is required for custom reminders.");}
+    try{
+      const response=await apiRequest("/api/auth/reminders",{method:"PUT",body:{reminders}});
+      setAuth(previous=>({...previous,user:{...previous.user,preferences:{...previous.user?.preferences,reminders:response.reminders||[]}}}));
+      notify("Your custom reminders are saved.");
+    }catch(error){
+      if(error.code==="PREMIUM_REQUIRED")setUpgradeOpen(true);
+      throw error;
+    }
   }
   async function updatePreferences(patch){
     try{
