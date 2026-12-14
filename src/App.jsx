@@ -213,7 +213,6 @@ function MobileNav({ view, account, onNavigate }) {
     {items.map(({ id, short, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={"flex flex-col items-center gap-1 rounded-xl py-1.5 text-[9px] font-bold " + (view === id ? "text-[#426b4b] dark:text-[#b9d3b0]" : "text-stone-400")}>
       <Icon size={19} strokeWidth={view === id ? 2.4 : 1.7} /><span>{short}</span>
     </button>)}
-    {account?.role === "admin" && <button onClick={() => onNavigate("admin")} className={"fixed right-3 top-[-48px] grid h-9 w-9 place-items-center rounded-full border border-stone-200 bg-white text-stone-500 shadow-sm dark:border-[#39483b] dark:bg-[#202c22]"} aria-label="Admin requests"><Users size={15} /></button>}
   </nav>;
 }
 function ChallengeCard({ challenge, onStart, onCheckin }) {
@@ -435,7 +434,7 @@ function AdminPage({ requests, loading, error, onRefresh, onDecision }) {
     </Panel>
   </>;
 }
-function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onDisablePush, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences }) {
+function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onDisablePush, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear }) {
   const preferences = account?.preferences || {};
   const start = account?.status === "approved" ? preferences.reminderStartHour ?? 9 : localReminders.startHour;
   const end = account?.status === "approved" ? preferences.reminderEndHour ?? 21 : localReminders.endHour;
@@ -482,6 +481,7 @@ function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminder
       <Panel>
         <h2 className="mb-2 text-sm font-extrabold text-stone-900 dark:text-stone-100">Backup & privacy</h2>
         <p className="text-[11px] leading-5 text-stone-500 dark:text-stone-400">Your activity is saved locally first. After approval, it syncs to a workspace scoped to your account ID. Sign out does not delete local data. Export backups regularly and do not save passwords or banking credentials in notes.</p>
+        <div className="mt-4 flex flex-wrap gap-2"><Button onClick={onExport}><Download size={13}/> Export backup</Button><Button onClick={onImport}><Upload size={13}/> Import backup</Button><Button variant="danger" onClick={onClear}><Trash2 size={13}/> Clear local data</Button></div>
       </Panel>
     </div>
   </>;
@@ -733,7 +733,7 @@ export default function App() {
         {view==="goals"&&<GoalsPage goals={renderedGoals} onCreate={()=>setGoalModal({})} onEdit={goal=>setGoalModal({...goal})} onDelete={deleteGoal} onProgress={progressGoal}/>}
         {view==="today"&&<TodayPage tasks={renderedTasks} habits={renderedHabits} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} onAddHabit={addHabit} onToggleHabit={toggleHabit} onDeleteHabit={deleteHabit}/>}
         {view==="notes"&&<NotesPage notes={renderedNotes} onCreate={()=>setNoteModal(true)} onDelete={deleteNote}/>}
-        {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onDisablePush={disablePush} pushEnabled={pushEnabled} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences}/>}
+        {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onDisablePush={disablePush} pushEnabled={pushEnabled} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences} onExport={exportBackup} onImport={()=>document.getElementById("lifeos-import")?.click()} onClear={clearLocalData}/>}
         {view==="admin"&&isAdmin&&<AdminPage requests={adminRequests} loading={adminLoading} error={adminError} onRefresh={loadAdminRequests} onDecision={decideRequest}/>}
         {view==="admin"&&!isAdmin&&<EmptyState icon={ShieldCheck} title="Admin access only" detail="This section is available only to the single configured LifeOS administrator."/>}
         <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-4 text-[9px] text-stone-400 dark:border-[#303b31]"><span>LifeOS · One day at a time</span><span>{isApproved?"Private cloud account":"Local-first workspace"} · Your data, your pace</span></div>
