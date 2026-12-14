@@ -1,6 +1,6 @@
 import {Router} from "express";
 import Workspace from "../models/Workspace.js";
-import {requireAuth,requireApproved} from "../middleware/security.js";
+import {requireAuth,requireApproved,requireTrackingAccess} from "../middleware/security.js";
 import {EMPTY_WORKSPACE,mergeWorkspace,sanitizeWorkspace} from "../utils/workspace.js";
 const router=Router();
 router.use(requireAuth,requireApproved);
@@ -26,7 +26,7 @@ router.get("/",async(req,res,next)=>{
  try{const workspace=await Workspace.findOne({userId:req.user._id}).lean();res.set("Cache-Control","no-store");return res.json(serialize(workspace));}
  catch(error){return next(error);}
 });
-router.post("/sync",async(req,res,next)=>{
+router.post("/sync",requireTrackingAccess,async(req,res,next)=>{
  try{
   if(!req.body||typeof req.body!=="object"||!req.body.data||typeof req.body.data!=="object")return res.status(400).json({error:"Workspace data is required.",code:"INVALID_WORKSPACE"});
   const saved=await mergeAndSave(req.user._id,sanitizeWorkspace(req.body.data));
