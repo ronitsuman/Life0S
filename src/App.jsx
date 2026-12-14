@@ -470,11 +470,11 @@ function NoteDialog({ onSave, onClose }) {
     </form>
   </AppModal>;
 }
-function AdminPage({ requests, loading, error, onRefresh, onDecision }) {
+function AdminPage({ requests, accounts, loading, error, onRefresh, onDecision, onPlanChange }) {
   return <>
-    <Heading eyebrow="SINGLE-ADMIN CONTROL" title="ID approval inbox" description="Review each account request. Only this administrator can activate online sync for a LifeOS ID." action={<Button onClick={onRefresh}><RefreshCw size={13}/> Refresh</Button>} />
-    <div className="mb-4 grid gap-3 sm:grid-cols-3"><Panel><p className="text-[10px] text-stone-400">Pending requests</p><p className="mt-2 text-2xl font-extrabold text-stone-900 dark:text-white">{requests.length}</p></Panel><Panel><p className="text-[10px] text-stone-400">Approval control</p><p className="mt-2 inline-flex items-center gap-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300"><ShieldCheck size={15}/> One admin only</p></Panel><Panel><p className="text-[10px] text-stone-400">Data access</p><p className="mt-2 text-xs font-extrabold text-stone-800 dark:text-stone-100">Per-account private</p></Panel></div>
-    <Panel>
+    <Heading eyebrow="SINGLE-ADMIN CONTROL" title="ID approval inbox" description="Approve access requests and manage Premium access after you verify payment." action={<Button onClick={onRefresh}><RefreshCw size={13}/> Refresh</Button>} />
+    <div className="mb-4 grid gap-3 sm:grid-cols-3"><Panel><p className="text-[10px] text-stone-400">Pending requests</p><p className="mt-2 text-2xl font-extrabold text-stone-900 dark:text-white">{requests.length}</p></Panel><Panel><p className="text-[10px] text-stone-400">Approved IDs</p><p className="mt-2 text-2xl font-extrabold text-stone-900 dark:text-white">{accounts.length}</p></Panel><Panel><p className="text-[10px] text-stone-400">Access control</p><p className="mt-2 inline-flex items-center gap-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300"><ShieldCheck size={15}/> One admin only</p></Panel></div>
+    <Panel className="mb-4">
       <div className="mb-4 flex items-center justify-between"><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">New ID requests</h2><span className="text-[10px] text-stone-400">Oldest first</span></div>
       {error && <p className="mb-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
       {loading ? <p className="py-8 text-center text-xs text-stone-400">Loading requests…</p> :
@@ -484,6 +484,13 @@ function AdminPage({ requests, loading, error, onRefresh, onDecision }) {
             <div className="flex shrink-0 gap-2"><Button variant="danger" onClick={()=>onDecision(request.id,"rejected")}>Reject</Button><Button variant="primary" onClick={()=>onDecision(request.id,"approved")}><Check size={13}/> Approve ID</Button></div>
           </div>
         </article>)}</div> : <EmptyState icon={Users} title="No pending requests" detail="New account requests will appear here. Approved users can then sync only their own workspace." />}
+    </Panel>
+    <Panel>
+      <div className="mb-4"><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Plan management</h2><p className="mt-1 text-[10px] leading-5 text-stone-400">Activate Premium only after you verify the payment through your chosen payment channel. This admin control does not collect payment.</p></div>
+      {accounts.length ? <div className="space-y-2">{accounts.map(user=><article key={user.id} className="flex flex-col gap-3 rounded-xl border border-stone-100 p-3 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-xs text-stone-800 dark:text-stone-100">{user.publicId}</strong><StatusPill kind={user.plan==="premium"?"cloud":"local"}>{user.plan||"free"}</StatusPill></div><p className="mt-1 text-[10px] text-stone-500 dark:text-stone-400">{user.name} · {user.email}</p><p className="mt-1 text-[9px] text-stone-400">{user.subscriptionExpiresAt?"Premium expiry: "+new Date(user.subscriptionExpiresAt).toLocaleDateString("en-IN"):user.trialEndsAt?"Trial ends: "+new Date(user.trialEndsAt).toLocaleDateString("en-IN"):"No active expiry"}</p></div>
+        <div className="flex shrink-0 flex-wrap gap-2"><Button variant="primary" onClick={()=>onPlanChange(user,"premium")}>Grant 30-day Premium</Button>{user.plan==="premium"&&<Button variant="danger" onClick={()=>onPlanChange(user,"free")}>Set Free</Button>}</div>
+      </article>)}</div> : <EmptyState icon={Users} title="No approved accounts yet" detail="Approved accounts will appear here for plan management."/>}
     </Panel>
   </>;
 }
