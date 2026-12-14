@@ -87,6 +87,12 @@ router.get("/me",async(req,res,next)=>{
   if(!req.session?.userId)return res.json({authenticated:false});
   const user=await User.findById(req.session.userId);
   if(!user){req.session.destroy(()=>{});return res.json({authenticated:false});}
+  // Existing approved accounts receive a one-time five-day trial when first upgraded to this plan model.
+  if(user.status==="approved"&&!user.trialStartedAt&&user.plan!=="premium"&&user.role!=="admin"){
+    user.trialStartedAt=new Date();
+    user.trialEndsAt=new Date(Date.now()+5*24*60*60*1000);
+    await user.save();
+  }
   res.set("Cache-Control","no-store");return res.json({authenticated:true,user:publicUser(user)});
  }catch(error){return next(error);}
 });
