@@ -26,3 +26,25 @@ export function sameOriginMutation(expectedOrigin){
   return next();
  };
 }
+export function requireTrackingAccess(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: "Sign in to continue.", code: "AUTH_REQUIRED" });
+  }
+
+  // The first five days after ID approval are the free tracking trial.
+  const now = new Date();
+  const premium = req.user.role === "admin" ||
+    (req.user.plan === "premium" &&
+      req.user.subscriptionStatus === "active" &&
+      (!req.user.subscriptionExpiresAt || new Date(req.user.subscriptionExpiresAt) > now));
+  const trial = req.user.trialEndsAt && new Date(req.user.trialEndsAt) > now;
+
+  if (!premium && !trial) {
+    return res.status(402).json({
+      error: "Your 5-day free tracking period has ended. Activate Premium to continue tracking and customising reminders.",
+      code: "SUBSCRIPTION_REQUIRED",
+      entitlements: { canTrack: false, readOnly: true, historyDays: 5 }
+    });
+  }
+  return next();
+}
