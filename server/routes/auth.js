@@ -5,7 +5,7 @@ import {randomBytes} from "node:crypto";
 import {z} from "zod";
 import User from "../models/User.js";
 import {requireAuth,requireApproved,requirePremium} from "../middleware/security.js";
-import {getPublicEntitlements} from "../utils/entitlements.js";
+import {getPublicEntitlements,FREE_TRIAL_DAYS} from "../utils/entitlements.js";
 const router=Router();
 const SESSION_MAX_AGE=7*24*60*60*1000;
 const DUMMY_HASH=bcrypt.hashSync("LifeOS-invalid-login-placeholder",12);
@@ -91,7 +91,7 @@ router.get("/me",async(req,res,next)=>{
   // Existing approved accounts receive a one-time five-day trial when first upgraded to this plan model.
   if(user.status==="approved"&&!user.trialStartedAt&&user.plan!=="premium"&&user.role!=="admin"){
     user.trialStartedAt=new Date();
-    user.trialEndsAt=new Date(Date.now()+5*24*60*60*1000);
+    user.trialEndsAt=new Date(Date.now()+FREE_TRIAL_DAYS*24*60*60*1000);
     await user.save();
   }
   res.set("Cache-Control","no-store");return res.json({authenticated:true,user:publicUser(user)});
