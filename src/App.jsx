@@ -675,7 +675,11 @@ export default function App() {
 
   useEffect(()=>{
     if(!isAdmin||view!=="admin")return;
-    loadAdminRequests();
+    let active=true;
+    const refresh=()=>{if(active)loadAdminRequests();};
+    refresh();
+    const interval=window.setInterval(refresh,30000);
+    return()=>{active=false;window.clearInterval(interval);};
   },[isAdmin,view]);
 
   function notify(message){
