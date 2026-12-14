@@ -1,14 +1,15 @@
 {
+  "id": "/",
   "name": "LifeOS — Your Personal Space",
   "short_name": "LifeOS",
-  "description": "A lightweight personal goal and daily action tracker.",
-  "start_url": "./",
-  "scope": "./",
+  "description": "A private space for your goals, daily actions and 35-day journey.",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f6f7f4",
-  "theme_color": "#f6f7f4",
+  "background_color": "#f4f7f1",
+  "theme_color": "#f4f7f1",
   "icons": [
-    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }
