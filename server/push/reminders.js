@@ -57,6 +57,7 @@ async function sendToUser(user, subscriptions, reminder, key) {
     title: reminder.title || "LifeOS reminder",
     body: reminder.message || "Pause for a moment and choose your next meaningful step.",
     url: "/?reminder=" + encodeURIComponent(reminder.id || "default"),
+    reminderId: reminder.id || "default",
     contentType: reminder.contentType || "text",
     mediaUrl: reminder.mediaUrl || ""
   });
