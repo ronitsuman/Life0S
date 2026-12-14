@@ -662,6 +662,18 @@ export default function App() {
   },[isApproved]);
 
   useEffect(()=>{
+    if(!isApproved)return;
+    const handleOnline=()=>{if(navigator.onLine)syncNow();};
+    const handleVisibility=()=>{if(document.visibilityState==="visible"&&navigator.onLine)syncNow();};
+    window.addEventListener("online",handleOnline);
+    document.addEventListener("visibilitychange",handleVisibility);
+    return()=>{
+      window.removeEventListener("online",handleOnline);
+      document.removeEventListener("visibilitychange",handleVisibility);
+    };
+  },[isApproved]);
+
+  useEffect(()=>{
     if(!isAdmin||view!=="admin")return;
     loadAdminRequests();
   },[isAdmin,view]);
@@ -746,7 +758,7 @@ export default function App() {
   async function syncNow(){
     if(!isApproved){notify("Cloud sync starts after admin approval.");return;}
     setSyncStatus("syncing");
-    try{const response=await apiRequest("/api/workspace/sync",{method:"POST",body:{data:dataRef.current}});setData(normalizeWorkspace(response.data));setSyncStatus("synced");setLastSync(new Date());notify("Your workspace is synced.");}
+    try{const response=await apiRequest("/api/workspace/sync",{method:"POST",body:{data:dataRef.current}});syncReady.current=true;const merged=normalizeWorkspace(response.data);if(JSON.stringify(merged)!==JSON.stringify(dataRef.current))setData(merged);setSyncStatus("synced");setLastSync(new Date());notify("Your workspace is synced.");}
     catch(error){setSyncStatus(error.status===0?"offline":"error");notify(error.message);}
   }
   async function updatePreferences(patch){
