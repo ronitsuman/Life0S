@@ -3,32 +3,137 @@ import webpush from "web-push";
 import User from "../models/User.js";
 import PushSubscription from "../models/PushSubscription.js";
 import ReminderDispatch from "../models/ReminderDispatch.js";
-function zonedClock(date,timeZone){
- const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(date);
- const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
- return {date:values.year+"-"+values.month+"-"+values.day,hour:Number(values.hour),minute:Number(values.minute)};
+
+function zonedClock(date, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const weekdays = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return {
+    date: values.year + "-" + values.month + "-" + values.day,
+    hour: Number(values.hour),
+    minute: Number(values.minute),
+    weekday: weekdays[values.weekday]
+  };
 }
-export function startHourlyReminderScheduler(){
- if(!process.env.VAPID_PUBLIC_KEY||!process.env.VAPID_PRIVATE_KEY||!process.env.VAPID_SUBJECT){console.warn("Hourly push reminders are disabled until VAPID keys and VAPID_SUBJECT are configured.");return null;}
- webpush.setVapidDetails(process.env.VAPID_SUBJECT,process.env.VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY);
- return cron.schedule("* * * * *",async()=>{
-  try{
-   const users=await User.find({status:"approved","preferences.hourlyReminders":true}).select("_id preferences");
-   for(const user of users){
-    const preferences=user.preferences||{};let clock;
-    try{clock=zonedClock(new Date(),preferences.timeZone||"Asia/Kolkata");}catch{continue;}
-    const start=Number.isInteger(preferences.reminderStartHour)?preferences.reminderStartHour:9;
-    const end=Number.isInteger(preferences.reminderEndHour)?preferences.reminderEndHour:21;
-    if(clock.minute!==0||clock.hour<start||clock.hour>=end)continue;
-    const subscriptions=await PushSubscription.find({userId:user._id}).lean();if(!subscriptions.length)continue;
-    const localHourKey=clock.date+"-"+String(clock.hour).padStart(2,"0");
-    try{await ReminderDispatch.create({userId:user._id,localHourKey});}catch(error){if(error?.code===11000)continue;throw error;}
-    const payload=JSON.stringify({title:"LifeOS · Hourly reset",body:"Ek minute pause lo. Paani piyo, breathe karo, aur apna next meaningful step choose karo.",url:"/"});
-    await Promise.allSettled(subscriptions.map(async entry=>{
-     try{await webpush.sendNotification(entry.subscription,payload,{TTL:300,urgency:"normal"});await PushSubscription.updateOne({_id:entry._id},{$set:{lastUsedAt:new Date()}});}
-     catch(error){if(error?.statusCode===404||error?.statusCode===410)await PushSubscription.deleteOne({_id:entry._id});else console.warn("Push delivery failed:",error?.statusCode||error?.message||"unknown error");}
-    }));
-   }
-  }catch(error){console.error("Hourly reminder scheduler failed:",error?.message||error);}
- },{timezone:"UTC"});
+
+function minuteOfDay(value) {
+  const [hour, minute] = String(value || "00:00").split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+function premiumIsActive(user, now) {
+  if (user.role === "admin") return true;
+  return user.plan === "premium" &&
+    user.subscriptionStatus === "active" &&
+    (!user.subscriptionExpiresAt || new Date(user.subscriptionExpiresAt) > now);
+}
+
+function trialIsActive(user, now) {
+  return Boolean(user.trialEndsAt && new Date(user.trialEndsAt) > now);
+}
+
+function scheduledNow(reminder, clock) {
+  if (!reminder.enabled || !(reminder.channels?.push || reminder.channels?.popup)) return false;
+  if (Array.isArray(reminder.daysOfWeek) && !reminder.daysOfWeek.includes(clock.weekday)) return false;
+  const start = minuteOfDay(reminder.startTime);
+  const end = minuteOfDay(reminder.endTime);
+  const now = clock.hour * 60 + clock.minute;
+  const interval = Math.max(5, Math.min(10080, Number(reminder.intervalMinutes) || 60));
+  return now >= start && now < end && (now - start) % interval === 0;
+}
+
+async function sendToUser(user, subscriptions, reminder, key) {
+  try {
+    await ReminderDispatch.create({ userId: user._id, localHourKey: key });
+  } catch (error) {
+    if (error?.code === 11000) return;
+    throw error;
+  }
+
+  const payload = JSON.stringify({
+    title: reminder.title || "LifeOS reminder",
+    body: reminder.message || "Pause for a moment and choose your next meaningful step.",
+    url: "/?reminder=" + encodeURIComponent(reminder.id || "default"),
+    contentType: reminder.contentType || "text",
+    mediaUrl: reminder.mediaUrl || ""
+  });
+
+  await Promise.allSettled(subscriptions.map(async entry => {
+    try {
+      await webpush.sendNotification(entry.subscription, payload, { TTL: 300, urgency: "normal" });
+      await PushSubscription.updateOne({ _id: entry._id }, { $set: { lastUsedAt: new Date() } });
+    } catch (error) {
+      if (error?.statusCode === 404 || error?.statusCode === 410) {
+        await PushSubscription.deleteOne({ _id: entry._id });
+      } else {
+        console.warn("LifeOS push delivery failed:", error?.statusCode || error?.message || "unknown error");
+      }
+    }
+  }));
+}
+
+export function startHourlyReminderScheduler() {
+  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_SUBJECT) {
+    console.warn("Background push reminders are disabled until VAPID keys and VAPID_SUBJECT are configured.");
+    return null;
+  }
+
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+
+  return cron.schedule("* * * * *", async () => {
+    const now = new Date();
+    try {
+      const users = await User.find({ status: "approved" }).select(
+        "_id role plan subscriptionStatus subscriptionExpiresAt trialEndsAt preferences"
+      );
+
+      for (const user of users) {
+        const premium = premiumIsActive(user, now);
+        const freeTrial = trialIsActive(user, now);
+        if (!premium && !freeTrial) continue;
+
+        const preferences = user.preferences || {};
+        let clock;
+        try {
+          clock = zonedClock(now, preferences.timeZone || "Asia/Kolkata");
+        } catch {
+          continue;
+        }
+
+        const subscriptions = await PushSubscription.find({ userId: user._id }).lean();
+        if (!subscriptions.length) continue;
+
+        if (premium) {
+          for (const reminder of preferences.reminders || []) {
+            if (!reminder.channels?.push || !scheduledNow(reminder, clock)) continue;
+            const localMinuteKey = clock.date + "-" +
+              String(clock.hour).padStart(2, "0") +
+              String(clock.minute).padStart(2, "0");
+            const key = String(reminder.id).slice(0, 60) + "-" + localMinuteKey;
+            await sendToUser(user, subscriptions, reminder, key);
+          }
+          continue;
+        }
+
+        // Free trial keeps one standard hourly reminder. Its schedule is intentionally not customisable.
+        if (preferences.hourlyReminders === false || clock.minute !== 0) continue;
+        const start = Number.isInteger(preferences.reminderStartHour) ? preferences.reminderStartHour : 9;
+        const end = Number.isInteger(preferences.reminderEndHour) ? preferences.reminderEndHour : 21;
+        if (clock.hour < start || clock.hour >= end) continue;
+        const key = "free-default-" + clock.date + "-" + String(clock.hour).padStart(2, "0");
+        await sendToUser(user, subscriptions, {
+          id: "free-default",
+          title: "LifeOS · Hourly reset",
+          message: "Ek minute pause lo. Paani piyo, breathe karo, aur apna next meaningful step choose karo.",
+          contentType: "text",
+          mediaUrl: ""
+        }, key);
+      }
+    } catch (error) {
+      console.error("LifeOS reminder scheduler failed:", error?.message || error);
+    }
+  }, { timezone: "UTC" });
 }
