@@ -728,6 +728,7 @@ export default function App() {
   const [syncStatus,setSyncStatus] = useState("local");
   const [lastSync,setLastSync] = useState(null);
   const [adminRequests,setAdminRequests] = useState([]);
+  const [adminAccounts,setAdminAccounts] = useState([]);
   const [adminLoading,setAdminLoading] = useState(false);
   const [adminError,setAdminError] = useState("");
   const [pushEnabled,setPushEnabled] = useState(false);
@@ -1001,8 +1002,14 @@ export default function App() {
   }
   async function loadAdminRequests(){
     setAdminLoading(true);setAdminError("");
-    try{const response=await apiRequest("/api/admin/requests");setAdminRequests(response.requests||[]);}
-    catch(error){setAdminError(error.message);}
+    try{
+      const [requestsResponse,accountsResponse]=await Promise.all([
+        apiRequest("/api/admin/requests"),
+        apiRequest("/api/admin/accounts?status=approved")
+      ]);
+      setAdminRequests(requestsResponse.requests||[]);
+      setAdminAccounts(accountsResponse.accounts||[]);
+    }catch(error){setAdminError(error.message);}
     finally{setAdminLoading(false);}
   }
   async function decideRequest(userId,decision){
@@ -1011,6 +1018,17 @@ export default function App() {
     try{
       await apiRequest("/api/admin/requests/"+encodeURIComponent(userId)+"/decision",{method:"POST",body:{decision}});
       notify("ID "+label+"d successfully.");await loadAdminRequests();
+    }catch(error){notify(error.message);}
+  }
+  async function changeAccountPlan(user,plan){
+    const label=plan==="premium"?"grant 30-day Premium to":"remove Premium from";
+    if(!window.confirm("Are you sure you want to "+label+" "+user.publicId+"? Only do this after verifying payment."))return;
+    try{
+      const expiresAt=plan==="premium"?new Date(Date.now()+30*24*60*60*1000).toISOString():undefined;
+      const body=plan==="premium"?{plan,expiresAt}:{plan};
+      await apiRequest("/api/admin/accounts/"+encodeURIComponent(user.id)+"/subscription",{method:"PATCH",body});
+      notify("Account plan updated.");
+      await loadAdminRequests();
     }catch(error){notify(error.message);}
   }
   async function syncNow(){
@@ -1112,7 +1130,7 @@ export default function App() {
         {view==="today"&&<TodayPage tasks={renderedTasks} habits={renderedHabits} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} onAddHabit={addHabit} onToggleHabit={toggleHabit} onDeleteHabit={deleteHabit}/>}
         {view==="notes"&&<NotesPage notes={renderedNotes} onCreate={()=>setNoteModal(true)} onDelete={deleteNote}/>}
         {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onEnableLocalNotifications={enableLocalNotifications} onDisablePush={disablePush} pushEnabled={pushEnabled} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences} onExport={exportBackup} onImport={()=>document.getElementById("lifeos-import")?.click()} onClear={clearLocalData} isPremium={isPremium} canTrack={canTrack} trialDaysLeft={trialDaysLeft} onUpgrade={()=>setUpgradeOpen(true)} onSaveReminders={savePremiumReminders}/>}
-        {view==="admin"&&isAdmin&&<AdminPage requests={adminRequests} loading={adminLoading} error={adminError} onRefresh={loadAdminRequests} onDecision={decideRequest}/>}
+        {view==="admin"&&isAdmin&&<AdminPage requests={adminRequests} accounts={adminAccounts} loading={adminLoading} error={adminError} onRefresh={loadAdminRequests} onDecision={decideRequest} onPlanChange={changeAccountPlan}/>}
         {view==="admin"&&!isAdmin&&<EmptyState icon={ShieldCheck} title="Admin access only" detail="This section is available only to the single configured LifeOS administrator."/>}
         <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-4 text-[9px] text-stone-400 dark:border-[#303b31]"><span>LifeOS · One day at a time</span><span>{isApproved?"Private cloud account":"Local-first workspace"} · Your data, your pace</span></div>
       </main>
