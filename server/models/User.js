@@ -6,7 +6,7 @@ const reminderSchema = new mongoose.Schema({
   message: { type: String, default: "", trim: true, maxlength: 240 },
   enabled: { type: Boolean, default: true },
   intervalMinutes: { type: Number, required: true, min: 5, max: 10080 },
-  anchorDate: { type: String, required: true, match: /^\\d{4}-\\d{2}-\\d{2}$/ },
+  anchorDate: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
   startTime: { type: String, default: "09:00", match: /^([01]\d|2[0-3]):[0-5]\d$/ },
   endTime: { type: String, default: "21:00", match: /^([01]\d|2[0-3]):[0-5]\d$/ },
   daysOfWeek: { type: [Number], default: [0, 1, 2, 3, 4, 5, 6] },
