@@ -10,6 +10,7 @@ import {
 import { apiRequest } from "./api.js";
 
 const DATA_KEY = "lifeos-local-v3";
+const GUEST_DATA_KEY = DATA_KEY + ":guest";
 const OLD_DATA_KEY = "lifeos-data-v2";
 const THEME_KEY = "lifeos-theme-v1";
 const LOCAL_REMINDERS_KEY = "lifeos-local-reminders-v1";
@@ -59,20 +60,45 @@ function normalizeWorkspace(value) {
   return clean;
 }
 
-function loadWorkspace() {
+function loadWorkspace(storageKey = GUEST_DATA_KEY) {
   try {
-    const current = localStorage.getItem(DATA_KEY);
+    const current = localStorage.getItem(storageKey);
     if (current) return normalizeWorkspace(JSON.parse(current));
-    const old = localStorage.getItem(OLD_DATA_KEY);
-    if (old) {
-      const migrated = normalizeWorkspace(JSON.parse(old));
-      localStorage.setItem(DATA_KEY, JSON.stringify(migrated));
-      return migrated;
+
+    // Migrate data from the original unscoped local keys into the guest workspace once.
+    if (storageKey === GUEST_DATA_KEY) {
+      const legacy = localStorage.getItem(DATA_KEY) || localStorage.getItem(OLD_DATA_KEY);
+      if (legacy) {
+        const migrated = normalizeWorkspace(JSON.parse(legacy));
+        localStorage.setItem(GUEST_DATA_KEY, JSON.stringify(migrated));
+        return migrated;
+      }
     }
   } catch (error) {
     console.warn("LifeOS local data could not be read.", error);
   }
   return normalizeWorkspace(EMPTY);
+}
+function hasWorkspaceActivity(workspace) {
+  return ["goals", "tasks", "habits", "notes"].some(collection =>
+    visible(workspace[collection] || []).length > 0
+  ) || Boolean(workspace.challenge?.startedAt);
+}
+function mergeLocalWorkspaces(baseInput, incomingInput) {
+  const base = normalizeWorkspace(baseInput);
+  const incoming = normalizeWorkspace(incomingInput);
+  return {
+    goals: mergeByNewest(base.goals, incoming.goals),
+    tasks: mergeByNewest(base.tasks, incoming.tasks),
+    habits: mergeByNewest(base.habits, incoming.habits),
+    notes: mergeByNewest(base.notes, incoming.notes),
+    challenge: (incoming.challenge.updatedAt || 0) >= (base.challenge.updatedAt || 0)
+      ? incoming.challenge
+      : base.challenge
+  };
+}
+function accountStorageKey(user) {
+  return DATA_KEY + ":account:" + user.id;
 }
 
 function localDateLabel(value) {
@@ -496,7 +522,8 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 export default function App() {
-  const [data,setData] = useState(loadWorkspace);
+  const [localStorageKey,setLocalStorageKey] = useState(GUEST_DATA_KEY);
+  const [data,setData] = useState(() => loadWorkspace(GUEST_DATA_KEY));
   const [theme,setTheme] = useState(() => localStorage.getItem(THEME_KEY) || "system");
   const [localReminders,setLocalReminders] = useState(() => {
     try { return {enabled:true,startHour:9,endHour:21,...JSON.parse(localStorage.getItem(LOCAL_REMINDERS_KEY)||"{}")}; }
@@ -527,14 +554,35 @@ export default function App() {
   const tasksToday = useMemo(() => visible(data.tasks).filter(task=>task.date===TODAY()),[data.tasks]);
   const activeGoals = useMemo(() => visible(data.goals).filter(goal=>!goal.done),[data.goals]);
 
-  useEffect(()=>{dataRef.current=data;try{localStorage.setItem(DATA_KEY,JSON.stringify(data));}catch{notify("Local storage is full. Export a backup.");}},[data]);
+  useEffect(()=>{dataRef.current=data;try{localStorage.setItem(localStorageKey,JSON.stringify(data));}catch{notify("Local storage is full. Export a backup.");}},[data,localStorageKey]);
   useEffect(()=>{try{localStorage.setItem(THEME_KEY,theme);}catch{};const root=document.documentElement;const media=window.matchMedia("(prefers-color-scheme: dark)");const apply=()=>root.classList.toggle("dark",theme==="dark"||(theme==="system"&&media.matches));apply();media.addEventListener?.("change",apply);return()=>media.removeEventListener?.("change",apply);},[theme]);
   useEffect(()=>{try{localStorage.setItem(LOCAL_REMINDERS_KEY,JSON.stringify(localReminders));}catch{}},[localReminders]);
 
   useEffect(()=>{
     let alive=true;
-    apiRequest("/api/auth/me").then(response=>{if(alive)setAuth({loading:false,serverAvailable:true,user:response.authenticated?response.user:null});})
-      .catch(()=>{if(alive)setAuth({loading:false,serverAvailable:false,user:null});});
+    apiRequest("/api/auth/me").then(response=>{
+      if(!alive)return;
+      if(response.authenticated&&response.user){
+        const key=accountStorageKey(response.user);
+        const accountData=loadWorkspace(key);
+        const guestData=loadWorkspace(GUEST_DATA_KEY);
+        const hasAccountData=Boolean(localStorage.getItem(key));
+        const shouldMergeGuest=hasWorkspaceActivity(guestData)&&window.confirm(
+          "This browser has guest-mode activity. Would you like to add that local activity to " +
+          response.user.publicId + "? Choose Cancel to keep it separate."
+        );
+        const nextData=shouldMergeGuest?mergeLocalWorkspaces(accountData,guestData):accountData;
+        setLocalStorageKey(key);
+        setData(nextData);
+        localStorage.setItem(key,JSON.stringify(nextData));
+      }else{
+        setLocalStorageKey(GUEST_DATA_KEY);
+        setData(loadWorkspace(GUEST_DATA_KEY));
+      }
+      setAuth({loading:false,serverAvailable:true,user:response.authenticated?response.user:null});
+    }).catch(()=>{
+      if(alive)setAuth({loading:false,serverAvailable:false,user:null});
+    });
     return()=>{alive=false;};
   },[]);
 
@@ -632,14 +680,28 @@ export default function App() {
     notify("You showed up today. That counts.");
   }
 
-  async function handleAuthSuccess(user){setAuth({loading:false,serverAvailable:true,user});setAccountOpen(false);notify(user.status==="approved"?"Welcome back. Preparing your private cloud sync.":"ID request sent. Your local workspace is ready while you wait.");}
+  async function handleAuthSuccess(user){
+    const key=accountStorageKey(user);
+    const accountData=loadWorkspace(key);
+    const guestData=loadWorkspace(GUEST_DATA_KEY);
+    const shouldMergeGuest=hasWorkspaceActivity(guestData)&&window.confirm(
+      "This browser has guest-mode activity. Add it to " + user.publicId + "? Choose Cancel to keep it separate."
+    );
+    const nextData=shouldMergeGuest?mergeLocalWorkspaces(accountData,guestData):accountData;
+    localStorage.setItem(key,JSON.stringify(nextData));
+    setLocalStorageKey(key);
+    setData(nextData);
+    setAuth({loading:false,serverAvailable:true,user});
+    setAccountOpen(false);
+    notify(user.status==="approved"?"Welcome back. Preparing your private cloud sync.":"ID request sent. Your local workspace is ready while you wait.");
+  }
   async function refreshAccount(){
     try{const response=await apiRequest("/api/auth/me");setAuth(previous=>({...previous,serverAvailable:true,user:response.user||null}));notify(response.user?.status==="approved"?"Your ID is approved. Sync is now enabled.":"Account status refreshed.");}
     catch(error){notify(error.message);}
   }
   async function logout(){
     try{await apiRequest("/api/auth/logout",{method:"POST"});}catch{}
-    syncReady.current=false;setAuth({loading:false,serverAvailable:true,user:null});setPushEnabled(false);setSyncStatus("local");setAccountOpen(false);notify("Signed out. Your local data stays on this device.");
+    syncReady.current=false;setLocalStorageKey(GUEST_DATA_KEY);setData(loadWorkspace(GUEST_DATA_KEY));setAuth({loading:false,serverAvailable:true,user:null});setPushEnabled(false);setSyncStatus("local");setAccountOpen(false);notify("Signed out. Account data remains separate; guest activity stays on this device.");
   }
   async function loadAdminRequests(){
     setAdminLoading(true);setAdminError("");
