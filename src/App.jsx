@@ -533,6 +533,7 @@ function ReminderEditor({ initial, onSave, onClose }) {
         <Field label="Reminder title"><input className={inputClass} required maxLength={80} value={form.title} onChange={event=>update("title",event.target.value)} placeholder="e.g. Take a short break" /></Field>
         <Field label="Repeat every" hint="Choose 5 minutes to 7 days."><div className="flex items-center gap-2"><input className={inputClass} type="number" min="5" max="10080" step="5" required value={form.intervalMinutes} onChange={event=>update("intervalMinutes",event.target.value)} /><span className="shrink-0 text-[10px] font-semibold text-stone-400">minutes</span></div></Field>
       </div>
+      <label className="flex items-center gap-2 rounded-xl bg-stone-50 px-3 py-2.5 text-[11px] font-semibold text-stone-600 dark:bg-[#17221a] dark:text-stone-300"><input type="checkbox" checked={form.enabled} onChange={event=>update("enabled",event.target.checked)}/> Keep this reminder active</label>
       <Field label="Message"><textarea className={inputClass+" resize-y"} rows={2} maxLength={240} value={form.message} onChange={event=>update("message",event.target.value)} placeholder="A small reminder to bring you back to what matters…" /></Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Active from"><input className={inputClass} type="time" value={form.startTime} onChange={event=>update("startTime",event.target.value)} /></Field>
@@ -565,7 +566,7 @@ function ReminderEditor({ initial, onSave, onClose }) {
   </AppModal>;
 }
 
-function PremiumRemindersPanel({ reminders = [], onSave }) {
+function PremiumRemindersPanel({ reminders = [], onSave, pushEnabled }) {
   const [editor,setEditor] = useState(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
@@ -591,6 +592,7 @@ function PremiumRemindersPanel({ reminders = [], onSave }) {
       <Button variant="primary" disabled={busy||reminders.length>=20} onClick={()=>setEditor({new:true})}><Plus size={13}/> Add</Button>
     </div>
     {error&&<p className="mb-3 rounded-xl bg-rose-50 p-3 text-[11px] text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
+    {!pushEnabled&&reminders.some(item=>item.enabled&&item.channels?.push)&&<p className="mb-3 rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">At least one reminder uses phone notifications, but this device is not subscribed yet. Enable phone notifications in the Standard hourly reminder section below. Screen pop-ups still work while LifeOS is open.</p>}
     {reminders.length ? <div className="space-y-2">{reminders.map(reminder=><article key={reminder.id} className="flex flex-col gap-3 rounded-xl border border-stone-100 p-3 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2"><strong className="text-xs text-stone-800 dark:text-stone-100">{reminder.title}</strong><StatusPill kind={reminder.enabled?"cloud":"local"}>{reminder.enabled?"Active":"Paused"}</StatusPill><StatusPill kind="local">{reminder.contentType}</StatusPill></div>
@@ -679,7 +681,7 @@ function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminder
         {account?.status==="approved"&&<div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Private workspace sync</p><p className="mt-1 text-[10px] text-stone-400">{lastSync?"Last sync: "+lastSync.toLocaleString("en-IN"):canTrack?"Your local and cloud workspace will merge.":"Read-only cloud access · Upgrade to resume syncing."}</p></div><Button onClick={onSync} disabled={syncStatus==="syncing"||!canTrack}><RefreshCw size={13} className={syncStatus==="syncing"?"animate-spin":""}/> Sync now</Button></div>}
         {account?.status==="pending"&&<p className="mt-3 text-[11px] leading-5 text-stone-500 dark:text-stone-400">Your ID is waiting for administrator approval. You can keep using your local workspace during the free trial.</p>}
       </Panel>
-      {isPremium&&<PremiumRemindersPanel reminders={preferences.reminders||[]} onSave={onSaveReminders}/>}
+      {isPremium&&<PremiumRemindersPanel reminders={preferences.reminders||[]} onSave={onSaveReminders} pushEnabled={pushEnabled}/>}
       {!isPremium&&<Panel className="border-dashed border-[#c7d8be] dark:border-[#4b6447]">
         <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eaf2e5] text-[#557a55] dark:bg-[#2c3d2e] dark:text-[#bdd4b4]"><Sparkles size={18}/></span><div className="min-w-0 flex-1"><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Custom reminders are a Premium feature</h2><p className="mt-1 text-[10px] leading-5 text-stone-500 dark:text-stone-400">Premium lets you create multiple reminders, choose intervals from 5 minutes to 7 days, pick weekdays, and show text, image or video reminders as a screen pop-up.</p><Button className="mt-3" variant="primary" onClick={onUpgrade}><Sparkles size={13}/> Explore Premium</Button></div></div>
       </Panel>}
