@@ -871,7 +871,10 @@ export default function App() {
         const start=Number(reminder.startTime?.slice(0,2))*60+Number(reminder.startTime?.slice(3,5));
         const end=Number(reminder.endTime?.slice(0,2))*60+Number(reminder.endTime?.slice(3,5));
         const interval=Math.max(5,Number(reminder.intervalMinutes)||60);
-        if(!reminder.daysOfWeek?.includes(weekdayMap[values.weekday])||now<start||now>=end||(now-start)%interval!==0)continue;
+        const localDate=values.year+"-"+values.month+"-"+values.day;
+        const anchorDate=reminder.anchorDate||localDate;
+        const elapsed=(dateOrdinal(localDate)-dateOrdinal(anchorDate))*1440+(now-start);
+        if(!reminder.daysOfWeek?.includes(weekdayMap[values.weekday])||now<start||now>=end||elapsed<0||elapsed%interval!==0)continue;
         const key=LOCAL_REMINDERS_KEY+":popup:"+reminder.id;
         const stamp=values.year+"-"+values.month+"-"+values.day+"-"+String(values.hour).padStart(2,"0")+String(values.minute).padStart(2,"0");
         try{if(localStorage.getItem(key)===stamp)continue;localStorage.setItem(key,stamp);}catch{}
