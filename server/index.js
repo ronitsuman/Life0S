@@ -15,7 +15,7 @@ import pushRoutes from "./routes/push.js";
 import {startHourlyReminderScheduler} from "./push/reminders.js";
 const __filename=fileURLToPath(import.meta.url);const __dirname=path.dirname(__filename);const ROOT=path.resolve(__dirname,"..");
 const IS_PRODUCTION=process.env.NODE_ENV==="production";const MONGODB_URI=process.env.MONGODB_URI;const SESSION_SECRET=process.env.SESSION_SECRET;
-const APP_ORIGIN=process.env.APP_ORIGIN||"http://localhost:5173";const PORT=Number(process.env.PORT||3001);
+const APP_ORIGIN=process.env.APP_ORIGIN||process.env.RENDER_EXTERNAL_URL||"http://localhost:5173";const PORT=Number(process.env.PORT||3001);
 if(!MONGODB_URI)throw new Error("MONGODB_URI is required by the LifeOS server.");
 if(IS_PRODUCTION&&!MONGODB_URI.startsWith("mongodb+srv://"))throw new Error("Production must use a MongoDB Atlas mongodb+srv:// connection string.");
 if(!SESSION_SECRET||SESSION_SECRET.length<32)throw new Error("SESSION_SECRET must be a random secret with at least 32 characters.");
