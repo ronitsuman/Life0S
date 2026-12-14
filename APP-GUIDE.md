@@ -1,86 +1,82 @@
 # LifeOS — product, architecture and operating notes
 
-## Product behaviour
+## Plan and access rules
 
-LifeOS is local-first. It should not disable a useful personal workspace just because a person has not received an online ID yet.
+### Guest / no sign-in
+- The five-day local trial starts on first use in a browser.
+- Workspace changes save to a guest-specific local storage key.
+- The guest can use goals, daily actions, habits, notes and the 35-check-in journey during the trial.
+- After five days, the workspace is read-only; data can still be viewed and exported.
+- Guest trial expiry is stored locally. Clearing browser/site storage can reset it, so it is not a tamper-proof commercial entitlement.
 
-### Account states
+### Signed-in, approved free account
+- Admin approval starts a server-controlled five-day trial.
+- Local activity may be merged into the account workspace after the user confirms.
+- Workspace writes and sync require an active trial or Premium subscription.
+- After trial expiry, GET access remains available but POST workspace sync is rejected with SUBSCRIPTION_REQUIRED. The user's data is not automatically deleted.
 
-- **Guest / local:** no online account. Activity is stored in the guest workspace on this browser.
-- **Pending:** registration has produced a unique LifeOS ID, but the single administrator has not approved it. Activity remains local and the app periodically checks for approval.
-- **Approved:** server routes unlock. Local activity can merge into the account workspace in Atlas. The account can retrieve and sync only its own data.
-- **Rejected:** cloud sync stays disabled; the local workspace remains available on this device.
-
-The React UI asks before merging guest activity into a signed-in account. Local storage is also separated by account ID, so two accounts using the same browser do not share the same local workspace.
+### Premium
+- An account is Premium only when plan=premium, subscriptionStatus=active, and the subscription has not expired. The admin role has full access.
+- Premium has unlimited tracking while active and can create up to 20 custom reminders.
+- The admin screen can grant 30-day Premium after independent payment verification. This is a manual entitlement switch, not a payment gateway.
 
 ## Frontend structure
 
 | File / component | Responsibility |
 | --- | --- |
 | src/main.jsx | Mounts the React app |
-| src/App.jsx | React pages, state, local storage, account flow, sync, 35-day check-ins and reminders |
-| src/api.js | Same-origin API client with structured errors |
-| src/index.css | Tailwind CSS import and global browser styles |
-| Sidebar, MobileNav, Topbar | Responsive navigation and account/sync status |
-| Dashboard | Motivation, 35-day challenge, summary cards, goals and today's actions |
+| src/App.jsx | React pages, account state, local persistence, trial gate, sync, challenge and reminder UI |
+| src/api.js | Same-origin API client |
+| src/index.css | Tailwind CSS and global styles |
+| Sidebar, MobileNav, Topbar | Responsive navigation and account/sync state |
+| Dashboard | Motivation, 35-check-in journey, summary cards, goals and today's actions |
 | GoalsPage | Goal CRUD, categories, filtering and progress |
 | TodayPage | Daily tasks and repeatable habits |
 | NotesPage | Notes list |
-| SettingsPage | Theme, local/cloud sync, reminder hours, notification permission and backups |
+| SettingsPage | Plan state, sync, reminder settings, notification permission and backups |
 | AccountDialog | Login, ID request, approval status and logout |
-| AdminPage | Single-admin request inbox and approve/reject controls |
+| AdminPage | ID approval inbox and manual Premium activation |
+| PremiumRemindersPanel | Premium reminder list, edit and delete |
+| ReminderEditor | Schedule, media and delivery-channel builder |
+| ReminderPopup | In-app image/video/text alert display |
 
 ## Backend structure
 
 | File / module | Responsibility |
 | --- | --- |
-| server/index.js | Express server, TLS-aware Mongo connection, secure sessions, security headers, API middleware and static React hosting |
-| server/models/User.js | Account, generated LifeOS ID, password hash, role, approval state and reminder preferences |
-| server/models/Workspace.js | One private activity document per user |
+| server/index.js | Express server, Atlas TLS connection, Mongo sessions, CSP and static app hosting |
+| server/models/User.js | Identity, plan, free-trial timestamps and reminder settings |
+| server/models/Workspace.js | One private workspace document per user |
 | server/models/PushSubscription.js | Per-device Web Push subscription |
-| server/models/ReminderDispatch.js | Unique per-user, per-local-hour push deduplication |
-| server/routes/auth.js | Register, login, current session, logout and approved-account preferences |
-| server/routes/workspace.js | Approved-user-only get and sync routes |
-| server/routes/admin.js | Pending requests, account lists and approval decisions |
-| server/routes/push.js | VAPID public key, subscribe and unsubscribe |
-| server/middleware/security.js | Authentication, approval, admin and same-origin guards |
-| server/utils/workspace.js | Input sanitization and conflict-aware merge rules |
-| server/push/reminders.js | Hourly, timezone-aware push scheduler |
-| server/scripts/create-admin.js | One-time administrator bootstrap |
+| server/models/ReminderDispatch.js | Per-user, per-reminder, per-time deduplication |
+| server/routes/auth.js | Register, login, session, preferences and Premium reminder API |
+| server/routes/workspace.js | Own workspace read/sync routes with subscription write gate |
+| server/routes/admin.js | ID approval and manual subscription entitlement changes |
+| server/routes/push.js | VAPID key, subscribe and unsubscribe |
+| server/middleware/security.js | Authentication, approval, admin, trial-write and Premium guards |
+| server/utils/entitlements.js | Five-day trial and Premium entitlement calculations |
+| server/utils/workspace.js | Data sanitisation and conflict-aware merge |
+| server/push/reminders.js | Time-zone-aware reminder scheduler |
+| server/scripts/create-admin.js | One-time single-admin bootstrap |
 | server/scripts/generate-vapid.js | VAPID key generation |
-| server/tests/workspace.test.js | Workspace sanitization and merge tests |
+| server/tests/workspace.test.js | Workspace merge tests |
+| server/tests/entitlements.test.js | Free trial and Premium entitlement tests |
 
-## MongoDB collections and isolation
+## MongoDB collections
 
 ### users
-- MongoDB _id
-- Unique publicId such as LIFE-12AB34CD
-- Name and unique normalized email
-- bcrypt password hash (passwordHash, excluded from normal query projections)
-- Server-controlled role: user or admin
-- Server-controlled status: pending, approved or rejected
-- Requested/preferred handle (informational; actual ID is generated by the server)
-- Approved/requested timestamps
-- Time zone and hourly-reminder preferences
+Stores unique LifeOS ID, name, normalized email, bcrypt password hash, server-controlled role/status, plan, subscription dates, trial dates and reminder preferences.
 
-A partial unique index on role allows only one document with role admin. Public registration always sets role user; clients cannot send a role to promote themselves.
+A partial unique index on role allows only one admin. Public registration always assigns the user role.
 
 ### workspaces
-One document per user, with a unique indexed userId:
-- goals
-- tasks
-- habits
-- notes
-- 35-day challenge state
-- sync revision
-
-Workspace routes derive userId from the authenticated session. They do not accept a client-selected account ID.
+One document per user, uniquely indexed by userId, with goals, tasks, habits, notes, challenge state and sync revision.
 
 ### lifeos_sessions
-The Mongo-backed express-session store. The browser cookie contains only a session identifier, not the session object, password or Atlas URI.
+Mongo-backed Express sessions. The browser cookie only contains an opaque identifier, not session data, password or Atlas URI.
 
 ### pushSubscriptions and reminderDispatches
-Store device push subscriptions and deduplicate sends per approved account and local hour.
+Device push subscriptions and deduplication keys for scheduled reminder deliveries.
 
 ## API routes
 
@@ -88,59 +84,68 @@ Store device push subscriptions and deduplicate sends per approved account and l
 | --- | --- | --- |
 | POST | /api/auth/register | Public, rate limited |
 | POST | /api/auth/login | Public, rate limited |
-| GET | /api/auth/me | Session if present |
+| GET | /api/auth/me | Current session |
 | POST | /api/auth/logout | Signed-in session |
-| PATCH | /api/auth/preferences | Approved account |
-| GET | /api/workspace | Approved account, own workspace |
-| POST | /api/workspace/sync | Approved account, own workspace |
+| PATCH | /api/auth/preferences | Approved account; free can toggle standard reminder |
+| PUT | /api/auth/reminders | Premium only |
+| GET | /api/workspace | Approved account, read own data |
+| POST | /api/workspace/sync | Approved account with active trial/Premium |
 | GET | /api/admin/requests | Sole admin |
 | GET | /api/admin/accounts | Sole admin |
 | POST | /api/admin/requests/:userId/decision | Sole admin |
-| GET | /api/push/public-key | Public VAPID key only |
+| PATCH | /api/admin/accounts/:userId/subscription | Sole admin |
+| GET | /api/push/public-key | Public VAPID key |
 | POST | /api/push/subscribe | Approved account |
 | POST | /api/push/unsubscribe | Approved account |
-| GET | /api/health | Health metadata (no secrets) |
+| GET | /api/health | Health metadata |
+
+## Reminder schedule model
+
+Each Premium reminder has:
+- id, title, message, enabled
+- intervalMinutes: 5 to 10,080 (7 days)
+- anchorDate: the local date used to align multi-day intervals
+- startTime, endTime, daysOfWeek
+- contentType: text, image or video
+- mediaUrl: optional HTTPS URL for image/video
+- channels.push and channels.popup
+
+The scheduler checks every minute using the account time zone. Phone push requires a registered device subscription. Screen pop-ups are evaluated by the open React app. Users may enable either or both channels.
+
+Native notifications show title/message and supported image previews. They do not play video inside the notification; tapping a video reminder opens its media in LifeOS. Direct media upload is not implemented; the current editor accepts a reachable HTTPS URL.
+
+Free trial users have one standard hourly reminder during their trial. Premium custom reminder settings are protected by the server's requirePremium guard.
 
 ## Credential and session handling
 
-- Registration accepts a password of at least 12 characters and hashes it using bcrypt (cost 12).
-- Login compares the submitted password against the hash on the server and regenerates the session to reduce session-fixation risk.
-- Production uses an opaque __Host-lifeos.sid cookie with Secure, HttpOnly, SameSite=Lax, Path=/, and no Domain attribute.
-- express-session stores session records in MongoDB via connect-mongo. No JWT is sent to the React app.
-- The exact app origin is validated for state-changing API requests. API responses are marked Cache-Control: no-store.
-- Atlas connection string and session secret remain server environment variables, never Vite-exposed variables.
+- Passwords are hashed with bcrypt (cost 12).
+- Login regenerates a server-side session to reduce session fixation.
+- Production cookie: __Host-lifeos.sid, Secure, HttpOnly, SameSite=Lax, Path=/, no Domain.
+- Session documents live in MongoDB through connect-mongo. No JWT is exposed to React.
+- Mutating requests require the exact same origin. API responses are Cache-Control: no-store.
+- Atlas URI, session secret and VAPID private key are server-only environment variables.
+- Workspace APIs derive owner identity from the authenticated session and do not accept a client-selected user ID.
 
-## Local and cloud merge
+## Local and cloud sync
 
-Each local item has a client-generated ID and updated timestamp. Deletes are represented by a tombstone timestamp rather than removing the record immediately. The backend sanitizes fields and bounds collection sizes before saving. For identical IDs, the newer timestamp wins; independent records merge. A MongoDB revision check retries concurrent workspace writes.
+Each record has an ID, update timestamp and delete tombstone. The backend bounds and sanitises content before merge. Identical IDs use the newest timestamp; independent items merge. Workspace revision checks retry concurrent writes. This is last-write-wins, not a full CRDT.
 
-This is a simple last-write-wins merge, not a full CRDT. It prevents many common overwrite problems but cannot semantically merge simultaneous edits to the same note or goal. Keep backups during early use.
-
-## 35-day challenge
-
-The challenge measures 35 check-ins, not 35 consecutive calendar days. A missed day does not delete previous check-ins or reset progress. After completing all 35, the user can start a new reset.
-
-## Hourly reminders
-
-- Default time zone: Asia/Kolkata.
-- Default window: 09:00–21:00, no send at/after the end hour.
-- Guest/pending: an in-app nudge and optional local notification while the app is open. There is no background server notification for an unapproved account.
-- Approved with VAPID subscription: the server scheduler sends a Web Push at the top of each local hour. The database unique index prevents duplicate sends in multi-process situations.
-- Push must be enabled explicitly by the user for each device. On iPhone, install the web app to the Home Screen before granting notification permission.
+After a trial expires, the server still permits reading saved workspace data but blocks new sync writes. The UI becomes read-only and provides backup export and an upgrade explanation.
 
 ## Deployment and one-time setup
 
-- Render serves both the compiled React app and /api from one HTTPS origin.
-- Render RENDER_EXTERNAL_URL is used to determine the allowed origin if APP_ORIGIN is not manually set.
-- Atlas MONGODB_URI and a random SESSION_SECRET must exist before server start.
-- Run npm run admin:create once with ADMIN_EMAIL, ADMIN_NAME and a unique ADMIN_PASSWORD (minimum 16 characters).
-- For background push, add VAPID keys to the server environment.
-- Keep the Render service on an always-on plan if the hourly cron scheduler must run even when no user is visiting the app.
+- Render serves compiled React and /api from a single HTTPS origin.
+- Atlas MONGODB_URI and SESSION_SECRET must exist before server start.
+- Run npm run admin:create once with ADMIN_EMAIL, ADMIN_NAME and ADMIN_PASSWORD (minimum 16 characters).
+- VAPID keys are required for background push.
+- Keep the Render service always on for predictable minute-based scheduling.
+- Payment gateway checkout and automatic receipt/webhook verification are not connected. Admin Premium activation is manual after external payment verification.
 
-## Honest MVP gaps
+## Honest limitations
 
-- No email verification, password reset, admin email alert or audit trail yet.
-- No multi-admin or roles/permissions beyond user vs one admin.
-- No advanced conflict resolution/CRDT.
-- Local data is per browser/account key; device loss or clearing site storage can remove unsynced data.
-- Cloud sync is only active when the account is approved and the server/database are configured.
+- No email verification, password-reset flow, admin email alert or audit trail yet.
+- No integrated payment checkout, billing portal, renewal or cancellation automation.
+- Guest trial can reset if browser storage is cleared; approved-account trial is server-enforced.
+- Media reminders accept external HTTPS URLs only; no direct file uploads.
+- Background phone notifications depend on OS/browser support and permission. Popup-only alerts require the app open.
+- Device loss or clearing local storage can remove unsynced guest/pending activity. JSON backups are recommended.
