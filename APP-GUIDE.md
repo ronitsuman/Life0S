@@ -19,7 +19,7 @@
 ### Premium
 - An account is Premium only when plan=premium, subscriptionStatus=active, and the subscription has not expired. The admin role has full access.
 - Premium has unlimited tracking while active and can create up to 20 custom reminders.
-- The admin screen can grant 30-day Premium after independent payment verification. This is a manual entitlement switch, not a payment gateway.
+- The admin screen can activate Premium for 1–3650 days, extend an active subscription by adding days to its current expiry, or cancel Premium immediately. This is a manual entitlement switch, not a payment gateway. If a cancelled account still has time left in its five-day free trial, that free trial can continue.
 
 ## Frontend structure
 
@@ -36,7 +36,7 @@
 | NotesPage | Notes list |
 | SettingsPage | Plan state, sync, reminder settings, notification permission and backups |
 | AccountDialog | Login, ID request, approval status and logout |
-| AdminPage | ID approval inbox and manual Premium activation |
+| AdminPage | ID approval inbox, variable-duration Premium activation/extension and immediate cancellation |
 | PremiumRemindersPanel | Premium reminder list, edit and delete |
 | ReminderEditor | Schedule, media and delivery-channel builder |
 | ReminderPopup | In-app image/video/text alert display |
@@ -137,7 +137,7 @@ After a trial expires, the server still permits reading saved workspace data but
 
 - Render serves compiled React and /api from a single HTTPS origin.
 - Atlas MONGODB_URI and SESSION_SECRET must exist before server start.
-- Run npm run admin:create once with ADMIN_EMAIL, ADMIN_NAME and ADMIN_PASSWORD (minimum 16 characters).
+- Temporarily add ADMIN_EMAIL, ADMIN_NAME and ADMIN_PASSWORD (minimum 16 characters) to the Render service environment, run npm run admin:create in the Render Shell, verify LIFE-ADMIN was created, then remove those temporary ADMIN_* variables. MONGODB_URI must already be configured.
 - VAPID keys are required for background push.
 - Keep the Render service always on for predictable minute-based scheduling.
 - Payment gateway checkout and automatic receipt/webhook verification are not connected. Admin Premium activation is manual after external payment verification.
@@ -145,7 +145,7 @@ After a trial expires, the server still permits reading saved workspace data but
 ## Honest limitations
 
 - No email verification, password-reset flow, admin email alert or audit trail yet.
-- No integrated payment checkout, billing portal, renewal or cancellation automation.
+- No integrated payment checkout, billing portal, automated renewal, cancellation billing or payment reconciliation. Admin cancellation is an immediate manual plan change.
 - Guest trial can reset if browser storage is cleared; approved-account trial is server-enforced.
 - Media reminders accept external HTTPS URLs only; no direct file uploads.
 - Background phone notifications depend on OS/browser support and permission. Popup-only alerts require the app open.
