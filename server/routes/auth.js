@@ -1,5 +1,5 @@
 import {Router} from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import bcrypt from "bcryptjs";
 import {randomBytes} from "node:crypto";
 import {z} from "zod";
