@@ -16,7 +16,7 @@ async function mergeAndSave(userId,incoming){
   const updated=await Workspace.findOneAndUpdate(
    {_id:current._id,revision:current.revision||0},
    {$set:{goals:merged.goals,tasks:merged.tasks,habits:merged.habits,notes:merged.notes,challenge:merged.challenge},$inc:{revision:1}},
-   {new:true,runValidators:true}
+   {returnDocument:"after",runValidators:true}
   );
   if(updated)return updated;
  }
