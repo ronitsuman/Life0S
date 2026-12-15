@@ -14,7 +14,7 @@ LifeOS is a mobile-first personal operating system for goals, daily actions, hab
 | Reminder content | Text | — | Text, image or video |
 | Delivery | In-app / optional device alert | — | Phone push and/or in-app pop-up |
 
-The guest trial starts on first use in a browser. Because a guest has no verified identity, clearing browser storage can reset that local-only trial. Approved accounts receive a server-controlled five-day trial starting when the administrator approves the ID.
+The guest trial starts on first use in that browser. Because a guest has no verified identity, clearing browser storage can reset that local-only trial. A registered account receives a server-controlled five-day trial starting at registration; waiting for admin ID approval does not extend or restart the trial.
 
 When a trial expires, saved content is not automatically deleted. The app becomes read-only: existing data can be viewed and exported, but users cannot add/edit activity or sync new changes until Premium is activated.
 
@@ -123,7 +123,7 @@ An approved Premium user opens **Settings → Custom reminders** and enables pho
 
 1. Registration validates the request, hashes the password with bcrypt and creates a pending user with a generated LifeOS ID.
 2. Login regenerates a server-side session. The browser receives only an opaque HttpOnly cookie.
-3. Guest and pending users work locally. An approved account gets a server-controlled five-day free trial.
+3. Guest users get five days locally. A registered account gets five days from registration, even while its ID request is pending; admin approval enables cloud sync but does not restart the timer.
 4. When the trial ends, the UI becomes read-only and the sync write route returns 402 SUBSCRIPTION_REQUIRED.
 5. The sole administrator can approve an ID and later activate Premium after payment verification.
 6. Approved accounts sync into a MongoDB Workspace whose userId comes only from the authenticated server session.
@@ -146,7 +146,7 @@ See APP-GUIDE.md for the component map, collections, APIs and entitlement rules.
 - **Production is not live yet.** Render must be connected, Atlas configured and the first admin bootstrapped.
 - **Payment checkout is not integrated.** Premium can currently be activated manually by the admin after a payment is verified elsewhere. No price is configured in this repository.
 - No email verification, password reset, automated receipt verification or admin email alert yet.
-- Guest trial enforcement is browser-local and can reset if the user clears site data. Signed-in approved account trial expiry is server-controlled.
+- Guest trial enforcement is browser-local and can reset if the user clears site data. Signed-in account trial expiry is server-controlled from registration.
 - Background push requires VAPID configuration and user permission on each device. Popup-only alerts work only while the app is open.
 - Image/video reminder media must be publicly reachable by HTTPS URL; direct uploads are not implemented.
 - Offline edits stay local until an approved, entitled account reconnects. Export JSON backups regularly.
