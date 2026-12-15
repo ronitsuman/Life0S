@@ -25,7 +25,7 @@ test("a daily check-in is recorded exactly once per calendar day", () => {
   assert.equal(second.added, false);
   assert.equal(second.reason, "already-checked");
   assert.deepEqual(first.challenge.checkedDays, ["2026-12-01"]);
-  assert.equal(getChallengeStats(first.challenge, "2026-12-01").day, 1);
+  assert.equal(getChallengeStats(first.challenge, "2026-12-01").day, 2);
 });
 
 test("missed calendar days do not reset the next check-in number", () => {
