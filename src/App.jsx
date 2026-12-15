@@ -401,13 +401,13 @@ function Dashboard({ data, onNavigate, onStartChallenge, onCheckin, onAddGoal, o
         <p className="mt-2 text-[10px] font-medium text-stone-500 dark:text-stone-400">{detail}</p>
       </Panel>)}
     </section>
-    <section className="grid gap-4 xl:grid-cols-[1.12fr_.88fr]">
-      <Panel className="!rounded-[26px] !p-5 sm:!p-6">
-        <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-[9px] font-extrabold tracking-[.18em] text-[#83a76b]">KEEP MOVING FORWARD</p><h3 className="mt-1 text-base font-black tracking-tight text-[#223428] dark:text-stone-100">Goals in motion</h3></div><button onClick={()=>onNavigate("goals")} className="inline-flex items-center gap-1 rounded-full bg-[#edf4e9] px-3 py-2 text-[10px] font-extrabold text-[#50714f] transition hover:bg-[#e1edd9] dark:bg-[#2b3d2e] dark:text-[#c5dbbc]">See all <ArrowRight size={12}/></button></div>
-        {goals.length ? <div className="space-y-5">{goals.slice(0,4).map(goal=><div key={goal.id} className="rounded-2xl border border-[#edf1eb] bg-[#fbfcfa] p-4 dark:border-[#344137] dark:bg-[#17221a]"><div className="mb-3 flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-xs font-extrabold text-[#26372a] dark:text-stone-100">{goal.title}</p><p className="mt-1 text-[9px] font-semibold text-stone-400">{goal.area} · {localDateLabel(goal.date)}</p></div><strong className="shrink-0 rounded-lg bg-white px-2 py-1 text-[10px] font-black text-[#4d7650] shadow-sm dark:bg-[#263629] dark:text-[#c5dabb]">{goal.progress||0}%</strong></div><Progress value={goal.progress}/></div>)}</div> : <EmptyState icon={Target} title="Give your ambition a name" detail="Pick one meaningful goal. You can refine the plan as you go." action={<Button onClick={onAddGoal}><Plus size={13}/> Create a goal</Button>}/>}
+    <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.12fr)_minmax(0,.88fr)]">
+      <Panel className="!w-full !min-w-0 !max-w-full !overflow-hidden !rounded-[26px] !p-5 sm:!p-6">
+        <div className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-[9px] font-extrabold tracking-[.18em] text-[#83a76b]">KEEP MOVING FORWARD</p><h3 className="mt-1 text-base font-black tracking-tight text-[#223428] dark:text-stone-100">Goals in motion</h3></div><button onClick={()=>onNavigate("goals")} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#edf4e9] px-3 py-2 text-[10px] font-extrabold text-[#50714f] transition hover:bg-[#e1edd9] dark:bg-[#2b3d2e] dark:text-[#c5dbbc]">See all <ArrowRight size={12}/></button></div>
+        {goals.length ? <div className="min-w-0 space-y-5">{goals.slice(0,4).map(goal=><div key={goal.id} className="rounded-2xl border border-[#edf1eb] bg-[#fbfcfa] p-4 dark:border-[#344137] dark:bg-[#17221a]"><div className="mb-3 flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-xs font-extrabold text-[#26372a] dark:text-stone-100">{goal.title}</p><p className="mt-1 text-[9px] font-semibold text-stone-400">{goal.area} · {localDateLabel(goal.date)}</p></div><strong className="shrink-0 rounded-lg bg-white px-2 py-1 text-[10px] font-black text-[#4d7650] shadow-sm dark:bg-[#263629] dark:text-[#c5dabb]">{goal.progress||0}%</strong></div><Progress value={goal.progress}/></div>)}</div> : <EmptyState icon={Target} title="Give your ambition a name" detail="Pick one meaningful goal. You can refine the plan as you go." action={<Button onClick={onAddGoal}><Plus size={13}/> Create a goal</Button>}/>}
       </Panel>
-      <Panel className="!rounded-[26px] !p-5 sm:!p-6">
-        <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-[9px] font-extrabold tracking-[.18em] text-[#83a76b]">MAKE IT HAPPEN</p><h3 className="mt-1 text-base font-black tracking-tight text-[#223428] dark:text-stone-100">Today's actions</h3></div><button onClick={()=>onNavigate("today")} className="inline-flex items-center gap-1 rounded-full bg-[#edf4e9] px-3 py-2 text-[10px] font-extrabold text-[#50714f] transition hover:bg-[#e1edd9] dark:bg-[#2b3d2e] dark:text-[#c5dbbc]">Open list <ArrowRight size={12}/></button></div>
+      <Panel className="!w-full !min-w-0 !max-w-full !overflow-hidden !rounded-[26px] !p-5 sm:!p-6">
+        <div className="mb-5 flex min-w-0 flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-[9px] font-extrabold tracking-[.18em] text-[#83a76b]">MAKE IT HAPPEN</p><h3 className="mt-1 text-base font-black tracking-tight text-[#223428] dark:text-stone-100">Today's actions</h3></div><button onClick={()=>onNavigate("today")} className="inline-flex items-center gap-1 rounded-full bg-[#edf4e9] px-3 py-2 text-[10px] font-extrabold text-[#50714f] transition hover:bg-[#e1edd9] dark:bg-[#2b3d2e] dark:text-[#c5dbbc]">Open list <ArrowRight size={12}/></button></div>
         {todayTasks.length ? todayTasks.slice(0,5).map(task=><TaskRow key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask}/>) : <EmptyState icon={ListChecks} title="Start with one small action" detail="A short task is easier to begin than a perfect plan."/>}
         <form onSubmit={event=>{event.preventDefault();if(quickTask.trim()){onAddTask(quickTask);setQuickTask("");}}} className="mt-4 flex gap-2 rounded-2xl border border-[#e7eee4] bg-[#f7faf5] p-2 dark:border-[#344137] dark:bg-[#17221a]">
           <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-xs text-stone-800 outline-none placeholder:text-stone-400 dark:text-stone-100" value={quickTask} onChange={event=>setQuickTask(event.target.value)} placeholder="Add a quick action…" maxLength={180} required/>
@@ -812,10 +812,19 @@ function ReminderPopup({ reminder, onClose }) {
   </AppModal>;
 }
 
-function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onEnableLocalNotifications, onDisablePush, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear, isPremium, canTrack, trialDaysLeft, onUpgrade, onSaveReminders }) {
+function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onEnableLocalNotifications, onDisablePush, onTestNotifications, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear, isPremium, canTrack, trialDaysLeft, onUpgrade, onSaveReminders }) {
   const preferences = account?.preferences || {};
   const remindersOn = account?.status === "approved" ? preferences.hourlyReminders !== false : localReminders.enabled;
   const [pushBusy,setPushBusy]=useState(false);
+  const [testBusy,setTestBusy]=useState(false);
+  const notificationPermission = typeof window === "undefined" || !("Notification" in window)
+    ? "unsupported"
+    : Notification.permission;
+  async function runNotificationTest() {
+    setTestBusy(true);
+    try { await onTestNotifications(); }
+    finally { setTestBusy(false); }
+  }
   async function toggleReminders() {
     if(!canTrack){onUpgrade();return;}
     if(account?.status==="approved") await onUpdatePreferences({hourlyReminders:!remindersOn});
@@ -845,10 +854,21 @@ function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminder
         <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eaf2e5] text-[#557a55] dark:bg-[#2c3d2e] dark:text-[#bdd4b4]"><Sparkles size={18}/></span><div className="min-w-0 flex-1"><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Custom reminders are a Premium feature</h2><p className="mt-1 text-[10px] leading-5 text-stone-500 dark:text-stone-400">Premium lets you create up to 20 reminders, choose any interval from 5 minutes to 7 days, set active hours and weekdays, and deliver text, image or video reminders through phone notifications, in-app pop-ups or both.</p><Button className="mt-3" variant="primary" onClick={onUpgrade}><Sparkles size={13}/> Explore Premium</Button></div></div>
       </Panel>}
       <Panel>
-        <h2 className="mb-4 text-sm font-extrabold text-stone-900 dark:text-stone-100">Standard hourly reminder</h2>
-        <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Gentle hourly reset</p><p className="mt-1 text-[10px] text-stone-400">One standard reminder between 09:00 and 21:00.</p></div><button onClick={toggleReminders} disabled={!canTrack} className={"relative h-6 w-11 rounded-full transition disabled:opacity-40 "+(remindersOn?"bg-[#517a55]":"bg-stone-300 dark:bg-[#4b574c]")} aria-label="Toggle hourly reminders"><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition "+(remindersOn?"left-6":"left-1")}/></button></div>
-        {account?.status==="approved"?<div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-stone-800 dark:text-stone-100">Background phone notifications</p><p className="mt-1 text-[10px] text-stone-400">{pushEnabled?"This device is subscribed.":"Enable once to get the standard alert when LifeOS is closed."}</p></div><Button variant={pushEnabled?"secondary":"primary"} disabled={pushBusy||!canTrack} onClick={togglePush}>{pushBusy?"Please wait…":pushEnabled?"Disable on this device":<><BellRing size={13}/> Enable notifications</>}</Button></div>:
-        <div className="mt-4 flex flex-col gap-3 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between"><p className="max-w-md text-[10px] leading-5 text-stone-400">While signed out or waiting for approval, local reminders only run while LifeOS is open.</p><Button onClick={onEnableLocalNotifications} disabled={!canTrack}><BellRing size={13}/> Allow device alerts</Button></div>}
+        <h2 className="mb-4 text-sm font-extrabold text-stone-900 dark:text-stone-100">Notification centre</h2>
+        <div className="flex flex-col gap-3 rounded-xl bg-[#f0f4ed] p-4 dark:bg-[#29392c] sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-stone-800 dark:text-stone-100">Gentle hourly reset</p>
+            <p className="mt-1 text-[10px] leading-5 text-stone-500 dark:text-stone-400">The free reminder runs at the start of each hour from 09:00 to 21:00. Custom Premium reminders follow the schedule you create.</p>
+            <p className="mt-2 text-[9px] font-bold text-stone-500 dark:text-stone-400">Device permission: <span className={notificationPermission==="granted"?"text-emerald-700 dark:text-emerald-300":notificationPermission==="denied"?"text-rose-600 dark:text-rose-300":"text-amber-700 dark:text-amber-300"}>{notificationPermission}</span> · Background push: {account?.status==="approved"?(pushEnabled?"connected":"not connected"):"requires account approval"}</p>
+          </div>
+          <button onClick={toggleReminders} disabled={!canTrack} className={"relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-40 "+(remindersOn?"bg-[#517a55]":"bg-stone-300 dark:bg-[#4b574c]")} aria-label="Toggle hourly reminders"><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition "+(remindersOn?"left-6":"left-1")}/></button>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4 dark:border-[#344137]">
+          {account?.status==="approved"
+            ? <Button variant={pushEnabled?"secondary":"primary"} disabled={pushBusy||!canTrack} onClick={togglePush}>{pushBusy?"Please wait…":pushEnabled?"Refresh device connection":"Enable notifications"}</Button>
+            : <Button onClick={onEnableLocalNotifications} disabled={!canTrack}><BellRing size={13}/> Allow device alerts</Button>}
+          <Button variant="secondary" disabled={testBusy||!canTrack} onClick={runNotificationTest}>{testBusy?"Sending test…":<><BellRing size={13}/> Send test alert</>}</Button>
+        </div>
       </Panel>
       <Panel>
         <h2 className="mb-3 text-sm font-extrabold text-stone-900 dark:text-stone-100">Appearance & device</h2>
@@ -872,6 +892,42 @@ function urlBase64ToUint8Array(base64String) {
   const output = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
   return output;
+}
+
+function sameApplicationServerKey(currentKey, expectedKey) {
+  if (!currentKey || currentKey.byteLength !== expectedKey.byteLength) return false;
+  const current = new Uint8Array(currentKey);
+  return expectedKey.every((value, index) => value === current[index]);
+}
+
+async function ensureDevicePushSubscription(registration, publicKey) {
+  const expectedKey = urlBase64ToUint8Array(publicKey);
+  let subscription = await registration.pushManager.getSubscription();
+
+  // Refresh a stale browser subscription after a VAPID key rotation.
+  if (subscription && !sameApplicationServerKey(subscription.options?.applicationServerKey, expectedKey)) {
+    try {
+      await apiRequest("/api/push/unsubscribe", {
+        method: "POST",
+        body: { endpoint: subscription.endpoint }
+      });
+    } catch {}
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: expectedKey
+    });
+  }
+
+  await apiRequest("/api/push/subscribe", {
+    method: "POST",
+    body: { subscription: subscription.toJSON() }
+  });
+  return subscription;
 }
 
 export default function App() {
@@ -951,8 +1007,33 @@ export default function App() {
 
   useEffect(()=>{
     if(!("serviceWorker" in navigator))return;
-    navigator.serviceWorker.register("/sw.js").catch(error=>console.warn("Service worker could not be registered.",error));
+    navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"})
+      .then(registration=>registration.update().catch(()=>{}))
+      .catch(error=>console.warn("LifeOS service worker registration failed:",error));
   },[]);
+
+  useEffect(()=>{
+    let cancelled=false;
+    if(!isApproved){
+      setPushEnabled(false);
+      return()=>{cancelled=true;};
+    }
+    (async()=>{
+      try{
+        if(!("serviceWorker" in navigator)||!("PushManager" in window)){
+          if(!cancelled)setPushEnabled(false);
+          return;
+        }
+        const registration=await navigator.serviceWorker.ready;
+        const subscription=await registration.pushManager.getSubscription();
+        const status=await apiRequest("/api/push/status");
+        if(!cancelled)setPushEnabled(Boolean(subscription&&status.deviceSubscriptions>0));
+      }catch{
+        if(!cancelled)setPushEnabled(false);
+      }
+    })();
+    return()=>{cancelled=true;};
+  },[account?.id,isApproved]);
 
   useEffect(()=>{
     if(!isApproved){syncReady.current=false;setSyncStatus(account?.status==="pending"?"pending":"local");return;}
@@ -993,7 +1074,7 @@ export default function App() {
   useEffect(()=>{
     const preferences=isApproved?account?.preferences||{}:localReminders;
     const enabled=isApproved?preferences.hourlyReminders!==false:localReminders.enabled;
-    if(!canTrack||isPremium||!enabled||(isApproved&&pushEnabled))return;
+    if(!canTrack||isPremium||!enabled)return;
     const timeZone=isApproved?(preferences.timeZone||"Asia/Kolkata"):(Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata");
     const startHour=isApproved?(preferences.reminderStartHour??9):localReminders.startHour;
     const endHour=isApproved?(preferences.reminderEndHour??21):localReminders.endHour;
@@ -1008,9 +1089,18 @@ export default function App() {
       if(minute!==0||hour<startHour||hour>=endHour)return;
       const key=values.year+"-"+values.month+"-"+values.day+"-"+String(hour).padStart(2,"0");
       try{if(localStorage.getItem(LOCAL_REMINDERS_KEY+":last")===key)return;localStorage.setItem(LOCAL_REMINDERS_KEY+":last",key);}catch{}
-      notify("Hourly reset: pause, hydrate, and choose your next meaningful step.");
-      if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker?.controller){
-        navigator.serviceWorker.ready.then(reg=>reg.showNotification("LifeOS · Hourly reset",{body:"Ek minute pause lo. Next meaningful step choose karo.",icon:"/icon.svg",tag:"local-hourly-reset"})).catch(()=>{});
+      const hourlyReminder={
+        id:"free-default",
+        title:"LifeOS · Hourly reset",
+        message:"Ek minute pause lo. Paani piyo, breathe karo, aur apna next meaningful step choose karo.",
+        contentType:"text",
+        channels:{popup:true}
+      };
+      setActiveReminder(hourlyReminder);
+      if("Notification" in window&&Notification.permission==="granted"&&!pushEnabled){
+        navigator.serviceWorker.ready
+          .then(reg=>reg.showNotification(hourlyReminder.title,{body:hourlyReminder.message,icon:"/icon.svg",tag:"local-hourly-reset"}))
+          .catch(error=>console.warn("LifeOS local notification failed:",error));
       }
     };
     check();const interval=window.setInterval(check,20000);return()=>window.clearInterval(interval);
@@ -1247,16 +1337,77 @@ export default function App() {
     if(!isApproved){notify("Background notifications unlock after your ID is approved.");return;}
     const isStandalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
     if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!isStandalone){notify("First add LifeOS to your iPhone Home Screen, then enable notifications.");return;}
-    if(!("Notification" in window)||!("serviceWorker" in navigator)){notify("This browser does not support push notifications.");return;}
-    const permission=await Notification.requestPermission();
-    if(permission!=="granted"){notify("Notification permission was not granted.");return;}
+    if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){notify("This browser does not support web push notifications.");return;}
     try{
+      const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+      if(permission!=="granted"){notify("Notification permission was not granted. Check the phone's app/site notification settings.");return;}
       const keyResponse=await apiRequest("/api/push/public-key");
       const registration=await navigator.serviceWorker.ready;
-      const subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(keyResponse.publicKey)});
-      await apiRequest("/api/push/subscribe",{method:"POST",body:{subscription:subscription.toJSON()}});
-      setPushEnabled(true);notify("Hourly push reminders enabled on this device.");
-    }catch(error){notify(error.message);}
+      await ensureDevicePushSubscription(registration,keyResponse.publicKey);
+      setPushEnabled(true);
+      notify("This device is connected to LifeOS background push.");
+    }catch(error){notify(error.message||"Could not enable notifications on this device.");}
+  }
+
+  async function testNotifications(){
+    if(!("Notification" in window)||!("serviceWorker" in navigator)){
+      notify("This browser does not support device notifications.");
+      return;
+    }
+    const isStandalone=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+    if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!isStandalone){
+      notify("On iPhone, install LifeOS on the Home Screen and open the installed app before testing notifications.");
+      return;
+    }
+    const permission=Notification.permission==="granted"?"granted":await Notification.requestPermission();
+    if(permission!=="granted"){
+      notify("Notifications are blocked. Allow LifeOS notifications in your phone's app/site settings.");
+      return;
+    }
+
+    const testReminder={
+      id:"device-test",
+      title:"LifeOS · Test alert",
+      message:"Your in-app alert is working. We are checking background delivery too.",
+      contentType:"text",
+      channels:{popup:true}
+    };
+    setActiveReminder(testReminder);
+
+    if(isApproved){
+      try{
+        const keyResponse=await apiRequest("/api/push/public-key");
+        const registration=await navigator.serviceWorker.ready;
+        await ensureDevicePushSubscription(registration,keyResponse.publicKey);
+        setPushEnabled(true);
+        const result=await apiRequest("/api/push/test",{method:"POST",body:{}});
+        notify("Background test notification sent to "+result.sent+" device(s).");
+        return;
+      }catch(error){
+        try{
+          const registration=await navigator.serviceWorker.ready;
+          await registration.showNotification("LifeOS · Local test alert",{
+            body:"The in-app alert works, but background push could not be verified: "+(error.message||"server error"),
+            icon:"/icon.svg",
+            tag:"lifeos-local-test"
+          });
+        }catch{}
+        notify("In-app test shown. Background push test failed: "+(error.message||"unknown error"));
+        return;
+      }
+    }
+
+    try{
+      const registration=await navigator.serviceWorker.ready;
+      await registration.showNotification("LifeOS · Device test alert",{
+        body:"Your device notification permission and service worker are working.",
+        icon:"/icon.svg",
+        tag:"lifeos-local-test"
+      });
+      notify("Local device test notification sent. Background push needs an approved account.");
+    }catch(error){
+      notify("The in-app alert is shown, but the phone notification failed: "+(error.message||"unknown error"));
+    }
   }
   async function disablePush(){
     try{
@@ -1309,7 +1460,7 @@ export default function App() {
         {view==="goals"&&<GoalsPage goals={renderedGoals} onCreate={()=>setGoalModal({})} onEdit={goal=>setGoalModal({...goal})} onDelete={deleteGoal} onProgress={progressGoal}/>}
         {view==="today"&&<TodayPage tasks={renderedTasks} habits={renderedHabits} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} onAddHabit={addHabit} onToggleHabit={toggleHabit} onDeleteHabit={deleteHabit}/>}
         {view==="notes"&&<NotesPage notes={renderedNotes} onCreate={()=>setNoteModal(true)} onDelete={deleteNote}/>}
-        {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onEnableLocalNotifications={enableLocalNotifications} onDisablePush={disablePush} pushEnabled={pushEnabled} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences} onExport={exportBackup} onImport={()=>document.getElementById("lifeos-import")?.click()} onClear={clearLocalData} isPremium={isPremium} canTrack={canTrack} trialDaysLeft={trialDaysLeft} onUpgrade={()=>setUpgradeOpen(true)} onSaveReminders={savePremiumReminders}/>}
+        {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onEnableLocalNotifications={enableLocalNotifications} onDisablePush={disablePush} onTestNotifications={testNotifications} pushEnabled={pushEnabled} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences} onExport={exportBackup} onImport={()=>document.getElementById("lifeos-import")?.click()} onClear={clearLocalData} isPremium={isPremium} canTrack={canTrack} trialDaysLeft={trialDaysLeft} onUpgrade={()=>setUpgradeOpen(true)} onSaveReminders={savePremiumReminders}/>}
         {view==="admin"&&isAdmin&&<AdminPage requests={adminRequests} accounts={adminAccounts} loading={adminLoading} error={adminError} onRefresh={loadAdminRequests} onDecision={decideRequest} onPlanChange={changeAccountPlan}/>}
         {view==="admin"&&!isAdmin&&<EmptyState icon={ShieldCheck} title="Admin access only" detail="This section is available only to the single configured LifeOS administrator."/>}
         <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-4 text-[9px] text-stone-400 dark:border-[#303b31]"><span>LifeOS · One day at a time</span><span>{isApproved?"Private cloud account":"Local-first workspace"} · Your data, your pace</span></div>
