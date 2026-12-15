@@ -144,7 +144,7 @@ See APP-GUIDE.md for the component map, collections, APIs and entitlement rules.
 ## Current limitations
 
 - **Production is not live yet.** Render must be connected, Atlas configured and the first admin bootstrapped.
-- **Payment checkout is not integrated.** Premium can currently be activated manually by the admin after a payment is verified elsewhere. No price is configured in this repository.
+- **Payment checkout is not integrated.** Premium duration and cancellation are managed manually by the admin after payment verification. No price is configured in this repository.
 - No email verification, password reset, automated receipt verification or admin email alert yet.
 - Guest trial enforcement is browser-local and can reset if the user clears site data. Signed-in account trial expiry is server-controlled from registration.
 - Background push requires VAPID configuration and user permission on each device. Popup-only alerts work only while the app is open.
