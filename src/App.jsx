@@ -506,64 +506,112 @@ const WEEKDAYS = [
 ];
 
 function ReminderEditor({ initial, onSave, onClose }) {
+  const initialMinutes = Math.max(5, Math.min(10080, Number(initial?.intervalMinutes) || 60));
+  const initialInterval = initialMinutes % 1440 === 0
+    ? { value: initialMinutes / 1440, unit: "days" }
+    : initialMinutes % 60 === 0
+      ? { value: initialMinutes / 60, unit: "hours" }
+      : { value: initialMinutes, unit: "minutes" };
   const [form, setForm] = useState(initial || {
     id: uid(), title: "", message: "", enabled: true, intervalMinutes: 60, anchorDate: TODAY(),
     startTime: "09:00", endTime: "21:00", daysOfWeek: [0,1,2,3,4,5,6],
     contentType: "text", mediaUrl: "", channels: { push: true, popup: true }
   });
+  const [intervalValue,setIntervalValue] = useState(String(initialInterval.value));
+  const [intervalUnit,setIntervalUnit] = useState(initialInterval.unit);
   const [error, setError] = useState("");
+  const multiplier = intervalUnit === "days" ? 1440 : intervalUnit === "hours" ? 60 : 1;
+  const intervalMinutes = Number(intervalValue) * multiplier;
+  const intervalMin = intervalUnit === "minutes" ? 5 : 1;
+  const intervalMax = intervalUnit === "days" ? 7 : intervalUnit === "hours" ? 168 : 10080;
+  const intervalStep = intervalUnit === "minutes" ? 5 : 1;
   const update = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
   const toggleDay = value => update("daysOfWeek", form.daysOfWeek.includes(value)
     ? form.daysOfWeek.filter(day => day !== value)
     : [...form.daysOfWeek, value].sort());
+  const setPreset = (value,unit) => { setIntervalValue(String(value)); setIntervalUnit(unit); };
+  const prettyInterval = intervalMinutes % 1440 === 0
+    ? (intervalMinutes / 1440) + (intervalMinutes / 1440 === 1 ? " day" : " days")
+    : intervalMinutes % 60 === 0
+      ? (intervalMinutes / 60) + (intervalMinutes / 60 === 1 ? " hour" : " hours")
+      : intervalMinutes + " minutes";
   function submit(event) {
     event.preventDefault();
     setError("");
+    if (!Number.isInteger(intervalMinutes) || intervalMinutes < 5 || intervalMinutes > 10080) {
+      return setError("Choose an interval from 5 minutes to 7 days.");
+    }
     if (form.endTime <= form.startTime) return setError("End time must be later than start time.");
-    if (!form.channels.push && !form.channels.popup) return setError("Choose at least one alert type.");
+    if (!form.channels.push && !form.channels.popup) return setError("Choose at least one delivery option.");
     if (form.contentType !== "text" && !/^https:\/\//i.test(form.mediaUrl)) {
       return setError("Use a secure HTTPS link for your image or video.");
     }
     if (!form.daysOfWeek.length) return setError("Choose at least one day.");
-    onSave({ ...form, anchorDate: TODAY(), intervalMinutes: Number(form.intervalMinutes) });
+    onSave({ ...form, anchorDate: TODAY(), intervalMinutes });
   }
-  return <AppModal title={initial ? "Edit your reminder" : "Create a reminder"} eyebrow="YOUR PERSONAL RHYTHM" onClose={onClose} width="max-w-xl">
-    <form onSubmit={submit} className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Reminder title"><input className={inputClass} required maxLength={80} value={form.title} onChange={event=>update("title",event.target.value)} placeholder="e.g. Take a short break" /></Field>
-        <Field label="Repeat every" hint="Choose 5 minutes to 7 days."><div className="flex items-center gap-2"><input className={inputClass} type="number" min="5" max="10080" step="5" required value={form.intervalMinutes} onChange={event=>update("intervalMinutes",event.target.value)} /><span className="shrink-0 text-[10px] font-semibold text-stone-400">minutes</span></div></Field>
+  const choiceClass = selected => "flex min-h-[78px] flex-col items-start gap-1 rounded-xl border p-3 text-left transition " +
+    (selected ? "border-[#668866] bg-[#edf4e9] text-[#315537] ring-1 ring-[#668866] dark:border-[#9fbd96] dark:bg-[#2b3d2d] dark:text-[#dcebd5]" :
+      "border-stone-200 bg-white text-stone-600 hover:border-stone-300 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-300");
+  return <AppModal title={initial ? "Edit your reminder" : "Create a reminder"} eyebrow="YOUR PERSONAL RHYTHM" onClose={onClose} width="max-w-2xl">
+    <form onSubmit={submit} className="space-y-5">
+      <div className="rounded-2xl bg-[#f1f5ed] p-4 dark:bg-[#263629]">
+        <p className="text-[9px] font-extrabold tracking-[.18em] text-[#678366] dark:text-[#b9d0b1]">01 · WHAT SHOULD LIFEOS REMIND YOU?</p>
+        <Field label="Reminder title"><input className={inputClass} required maxLength={80} value={form.title} onChange={event=>update("title",event.target.value)} placeholder="e.g. Take a walk, drink water, review my goal" /></Field>
+        <Field label="Message"><textarea className={inputClass+" resize-y"} rows={2} maxLength={240} value={form.message} onChange={event=>update("message",event.target.value)} placeholder="Add a short message that helps you take action…" /></Field>
+        <label className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-stone-600 dark:text-stone-300"><input type="checkbox" checked={form.enabled} onChange={event=>update("enabled",event.target.checked)}/> Keep this reminder active</label>
       </div>
-      <label className="flex items-center gap-2 rounded-xl bg-stone-50 px-3 py-2.5 text-[11px] font-semibold text-stone-600 dark:bg-[#17221a] dark:text-stone-300"><input type="checkbox" checked={form.enabled} onChange={event=>update("enabled",event.target.checked)}/> Keep this reminder active</label>
-      <Field label="Message"><textarea className={inputClass+" resize-y"} rows={2} maxLength={240} value={form.message} onChange={event=>update("message",event.target.value)} placeholder="A small reminder to bring you back to what matters…" /></Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Active from"><input className={inputClass} type="time" value={form.startTime} onChange={event=>update("startTime",event.target.value)} /></Field>
-        <Field label="Active until"><input className={inputClass} type="time" value={form.endTime} onChange={event=>update("endTime",event.target.value)} /></Field>
-      </div>
-      <Field label="Repeat on these days">
-        <div className="flex flex-wrap gap-2">{WEEKDAYS.map(day=><button type="button" key={day.value} title={day.name} onClick={()=>toggleDay(day.value)} className={"grid h-9 w-9 place-items-center rounded-full border text-[11px] font-extrabold transition "+(form.daysOfWeek.includes(day.value)?"border-[#557b59] bg-[#557b59] text-white dark:border-[#a9c99f] dark:bg-[#a9c99f] dark:text-[#162419]":"border-stone-200 bg-white text-stone-400 dark:border-[#39483b] dark:bg-[#202c22]")}>{day.label}</button>)}</div>
-      </Field>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Reminder content">
-          <select className={inputClass} value={form.contentType} onChange={event=>update("contentType",event.target.value)}>
-            <option value="text">Text only</option><option value="image">Image reminder</option><option value="video">Video reminder</option>
-          </select>
+
+      <section className="space-y-3">
+        <div><p className="text-[9px] font-extrabold tracking-[.18em] text-[#678366] dark:text-[#b9d0b1]">02 · WHEN SHOULD IT REPEAT?</p><p className="mt-1 text-[11px] text-stone-500 dark:text-stone-400">Choose any interval from 5 minutes to 7 days.</p></div>
+        <div className="grid grid-cols-[1fr_1fr] gap-2 sm:grid-cols-[1fr_150px]">
+          <Field label="Repeat every"><input className={inputClass} type="number" min={intervalMin} max={intervalMax} step={intervalStep} required value={intervalValue} onChange={event=>setIntervalValue(event.target.value)} /></Field>
+          <Field label="Time unit"><select className={inputClass} value={intervalUnit} onChange={event=>{setIntervalUnit(event.target.value);setIntervalValue(event.target.value==="minutes"?"30":"1");}}><option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option></select></Field>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {[["15 min",15,"minutes"],["30 min",30,"minutes"],["1 hour",1,"hours"],["2 hours",2,"hours"],["6 hours",6,"hours"],["1 day",1,"days"]].map(([label,value,unit])=><button key={label} type="button" onClick={()=>setPreset(value,unit)} className={"rounded-full border px-3 py-2 text-[10px] font-bold transition "+(intervalUnit===unit&&Number(intervalValue)===value?"border-[#668866] bg-[#edf4e9] text-[#315537] dark:border-[#9fbd96] dark:bg-[#2b3d2d] dark:text-[#dcebd5]":"border-stone-200 text-stone-500 hover:bg-stone-50 dark:border-[#39483b] dark:text-stone-300 dark:hover:bg-[#2b392e]")}>{label}</button>)}
+        </div>
+        <div className="rounded-xl border border-[#dce7d6] bg-[#f8faf6] px-3 py-2 text-[11px] font-semibold text-[#496d4d] dark:border-[#405640] dark:bg-[#1c2a1f] dark:text-[#c6d9bf]">This reminder repeats every {prettyInterval}.</div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Active from"><input className={inputClass} type="time" value={form.startTime} onChange={event=>update("startTime",event.target.value)} /></Field>
+          <Field label="Active until"><input className={inputClass} type="time" value={form.endTime} onChange={event=>update("endTime",event.target.value)} /></Field>
+        </div>
+        <Field label="Repeat on">
+          <div className="flex flex-wrap gap-2">{WEEKDAYS.map(day=><button type="button" key={day.value} title={day.name} aria-pressed={form.daysOfWeek.includes(day.value)} onClick={()=>toggleDay(day.value)} className={"grid h-9 w-9 place-items-center rounded-full border text-[11px] font-extrabold transition "+(form.daysOfWeek.includes(day.value)?"border-[#557b59] bg-[#557b59] text-white dark:border-[#a9c99f] dark:bg-[#a9c99f] dark:text-[#162419]":"border-stone-200 bg-white text-stone-400 dark:border-[#39483b] dark:bg-[#202c22]")}>{day.label}</button>)}</div>
         </Field>
-        <Field label="Where should it appear?">
-          <div className="flex h-[42px] flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-[#fbfcfa] px-3 dark:border-[#344137] dark:bg-[#17221a]">
-            <label className="flex items-center gap-1.5 text-[10px] font-semibold text-stone-600 dark:text-stone-300"><input type="checkbox" checked={form.channels.push} onChange={event=>update("channels",{...form.channels,push:event.target.checked})}/> Phone notification</label>
-            <label className="flex items-center gap-1.5 text-[10px] font-semibold text-stone-600 dark:text-stone-300"><input type="checkbox" checked={form.channels.popup} onChange={event=>update("channels",{...form.channels,popup:event.target.checked})}/> Screen pop-up</label>
-          </div>
-        </Field>
-      </div>
-      {form.contentType !== "text" && <Field label={form.contentType==="image"?"Image HTTPS URL":"Video HTTPS URL"} hint="Use a publicly accessible HTTPS media link. Uploading files directly is not enabled yet.">
-        <input className={inputClass} type="url" required value={form.mediaUrl} onChange={event=>update("mediaUrl",event.target.value)} placeholder="https://…" />
-      </Field>}
-      {form.contentType==="image"&&form.mediaUrl&&/^https:\/\//i.test(form.mediaUrl)&&<img src={form.mediaUrl} alt="Reminder preview" className="max-h-48 w-full rounded-xl border border-stone-200 object-contain dark:border-[#344137]"/>}
-      {form.contentType==="video"&&form.mediaUrl&&/^https:\/\//i.test(form.mediaUrl)&&<video src={form.mediaUrl} controls playsInline className="max-h-52 w-full rounded-xl bg-black"/>}
+      </section>
+
+      <section className="space-y-3">
+        <div><p className="text-[9px] font-extrabold tracking-[.18em] text-[#678366] dark:text-[#b9d0b1]">03 · WHAT SHOULD THE ALERT CONTAIN?</p><p className="mt-1 text-[11px] text-stone-500 dark:text-stone-400">Pick the format that will get your attention.</p></div>
+        <div className="grid grid-cols-3 gap-2">
+          {[{id:"text",label:"Text",detail:"A simple message",icon:StickyNote},{id:"image",label:"Image",detail:"Visual reminder",icon:Award},{id:"video",label:"Video",detail:"Play a short clip",icon:Activity}].map(({id,label,detail,icon:Icon})=><button key={id} type="button" aria-pressed={form.contentType===id} onClick={()=>update("contentType",id)} className={choiceClass(form.contentType===id)}><Icon size={17}/><strong className="text-[11px]">{label}</strong><span className="text-[9px] opacity-75">{detail}</span></button>)}
+        </div>
+        {form.contentType !== "text" && <Field label={form.contentType==="image"?"Image HTTPS link":"Video HTTPS link"} hint="Paste a publicly accessible HTTPS link. Direct file upload is not available in this version.">
+          <input className={inputClass} type="url" required value={form.mediaUrl} onChange={event=>update("mediaUrl",event.target.value)} placeholder="https://…" />
+        </Field>}
+        {form.contentType==="image"&&form.mediaUrl&&/^https:\/\//i.test(form.mediaUrl)&&<img src={form.mediaUrl} alt="Reminder preview" className="max-h-48 w-full rounded-xl border border-stone-200 object-contain dark:border-[#344137]"/>}
+        {form.contentType==="video"&&form.mediaUrl&&/^https:\/\//i.test(form.mediaUrl)&&<video src={form.mediaUrl} controls playsInline className="max-h-52 w-full rounded-xl bg-black"/>}
+      </section>
+
+      <section className="space-y-3">
+        <div><p className="text-[9px] font-extrabold tracking-[.18em] text-[#678366] dark:text-[#b9d0b1]">04 · WHERE SHOULD LIFEOS SHOW IT?</p><p className="mt-1 text-[11px] text-stone-500 dark:text-stone-400">Select one or both delivery methods.</p></div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button type="button" aria-pressed={form.channels.push} onClick={()=>update("channels",{...form.channels,push:!form.channels.push})} className={choiceClass(form.channels.push)}><span className="flex items-center gap-2"><BellRing size={17}/><strong className="text-[11px]">Phone notification</strong><span className="ml-auto text-[9px]">{form.channels.push?"Selected":"Select"}</span></span><span className="text-[9px] leading-4 opacity-75">Can arrive while LifeOS is closed, after this device enables notifications.</span></button>
+          <button type="button" aria-pressed={form.channels.popup} onClick={()=>update("channels",{...form.channels,popup:!form.channels.popup})} className={choiceClass(form.channels.popup)}><span className="flex items-center gap-2"><LayoutDashboard size={17}/><strong className="text-[11px]">Screen pop-up</strong><span className="ml-auto text-[9px]">{form.channels.popup?"Selected":"Select"}</span></span><span className="text-[9px] leading-4 opacity-75">Appears inside LifeOS while the app is open.</span></button>
+        </div>
+        {form.contentType==="video"&&form.channels.push&&<p className="rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">A phone notification cannot play the video itself. Tapping it opens the reminder in LifeOS, where the video can play.</p>}
+      </section>
+
       {error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-[11px] text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
-      <div className="flex justify-end gap-2 border-t border-stone-100 pt-4 dark:border-[#344137]"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary"><Check size={14}/> Save reminder</Button></div>
+      <div className="flex flex-col-reverse gap-2 border-t border-stone-100 pt-4 dark:border-[#344137] sm:flex-row sm:justify-end"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary"><Check size={14}/> Save reminder</Button></div>
     </form>
   </AppModal>;
+}
+
+function formatReminderInterval(minutes) {
+  const value = Number(minutes) || 60;
+  if(value % 1440 === 0) return (value / 1440) + (value / 1440 === 1 ? " day" : " days");
+  if(value % 60 === 0) return (value / 60) + (value / 60 === 1 ? " hour" : " hours");
+  return value + " minutes";
 }
 
 function PremiumRemindersPanel({ reminders = [], onSave, pushEnabled }) {
@@ -586,22 +634,25 @@ function PremiumRemindersPanel({ reminders = [], onSave, pushEnabled }) {
     catch(err){setError(err.message||"Could not delete reminder.");}
     finally{setBusy(false);}
   }
-  return <Panel>
-    <div className="mb-4 flex items-center justify-between gap-3">
-      <div><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Your custom reminders</h2><p className="mt-1 text-[10px] text-stone-400">Set any interval, day, channel and media. Up to 20 reminders.</p></div>
-      <Button variant="primary" disabled={busy||reminders.length>=20} onClick={()=>setEditor({new:true})}><Plus size={13}/> Add</Button>
+  return <Panel className="border-[#d5e2cf] dark:border-[#405640]">
+    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div><div className="mb-1 inline-flex items-center gap-1.5 text-[9px] font-extrabold tracking-[.16em] text-[#628264] dark:text-[#bfd4b7]"><Sparkles size={12}/> PREMIUM REMINDER STUDIO</div><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Build your own alerts</h2><p className="mt-1 text-[10px] text-stone-400">Up to 20 reminders · 5 minutes to 7 days · your schedule, your format.</p></div>
+      <Button variant="primary" disabled={busy||reminders.length>=20} onClick={()=>setEditor({new:true})}><Plus size={13}/> New reminder</Button>
+    </div>
+    <div className="mb-4 grid grid-cols-3 gap-2">
+      {[{label:"Interval",value:"5 min–7 days"},{label:"Formats",value:"Text / image / video"},{label:"Delivery",value:"Phone / pop-up / both"}].map(item=><div key={item.label} className="rounded-xl bg-[#f5f7f2] p-3 dark:bg-[#263629]"><p className="text-[8px] font-bold uppercase tracking-[.12em] text-stone-400">{item.label}</p><p className="mt-1 text-[10px] font-extrabold text-stone-700 dark:text-stone-200">{item.value}</p></div>)}
     </div>
     {error&&<p className="mb-3 rounded-xl bg-rose-50 p-3 text-[11px] text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
-    {!pushEnabled&&reminders.some(item=>item.enabled&&item.channels?.push)&&<p className="mb-3 rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">At least one reminder uses phone notifications, but this device is not subscribed yet. Enable phone notifications in the Standard hourly reminder section below. Screen pop-ups still work while LifeOS is open.</p>}
+    {!pushEnabled&&reminders.some(item=>item.enabled&&item.channels?.push)&&<p className="mb-3 rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">Phone notifications are selected in one or more reminders, but this device is not subscribed yet. Enable device notifications in the section below. Screen pop-ups still work while LifeOS is open.</p>}
     {reminders.length ? <div className="space-y-2">{reminders.map(reminder=><article key={reminder.id} className="flex flex-col gap-3 rounded-xl border border-stone-100 p-3 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2"><strong className="text-xs text-stone-800 dark:text-stone-100">{reminder.title}</strong><StatusPill kind={reminder.enabled?"cloud":"local"}>{reminder.enabled?"Active":"Paused"}</StatusPill><StatusPill kind="local">{reminder.contentType}</StatusPill></div>
-        <p className="mt-1 text-[10px] text-stone-400">Every {reminder.intervalMinutes} min · {reminder.startTime}–{reminder.endTime} · {reminder.daysOfWeek?.length||0} days</p>
-        <p className="mt-1 truncate text-[10px] text-stone-500 dark:text-stone-400">{reminder.message||"No message"} · {reminder.channels?.push?"Phone":""}{reminder.channels?.push&&reminder.channels?.popup?" + ":""}{reminder.channels?.popup?"Pop-up":""}</p>
+        <p className="mt-1 text-[10px] text-stone-400">Every {formatReminderInterval(reminder.intervalMinutes)} · {reminder.startTime}–{reminder.endTime} · {reminder.daysOfWeek?.length||0} days / week</p>
+        <p className="mt-1 truncate text-[10px] text-stone-500 dark:text-stone-400">{reminder.message||"No message"} · {reminder.channels?.push?"Phone":""}{reminder.channels?.push&&reminder.channels?.popup?" + ":""}{reminder.channels?.popup?"Screen pop-up":""}</p>
       </div>
       <div className="flex shrink-0 gap-2"><Button onClick={()=>setEditor({...reminder})}><Pencil size={12}/> Edit</Button><Button variant="danger" onClick={()=>removeReminder(reminder.id)}><Trash2 size={12}/></Button></div>
-    </article>)}</div> : <EmptyState icon={BellRing} title="Make reminders work your way" detail="Create your first custom reminder and choose when and how it should appear." action={<Button variant="primary" onClick={()=>setEditor({new:true})}><Plus size={13}/> Create reminder</Button>}/>}
-    <p className="mt-4 text-[10px] leading-5 text-stone-400">Phone notifications can show title, message and supported image previews. Video reminders open inside the LifeOS screen after you tap the notification.</p>
+    </article>)}</div> : <EmptyState icon={BellRing} title="Make reminders work your way" detail="Create a reminder for any routine, then decide its interval, media and delivery method." action={<Button variant="primary" onClick={()=>setEditor({new:true})}><Plus size={13}/> Create reminder</Button>}/>}
+    <p className="mt-4 text-[10px] leading-5 text-stone-400">Phone notifications may show an image preview where the browser supports it. Videos open in LifeOS after the notification is tapped. Screen pop-ups need the app open.</p>
     {editor&&<ReminderEditor initial={editor.new?null:editor} onSave={saveReminder} onClose={()=>setEditor(null)}/>}
     {busy&&<p className="mt-2 text-[10px] text-stone-400">Saving reminder settings…</p>}
   </Panel>;
@@ -610,36 +661,45 @@ function PremiumRemindersPanel({ reminders = [], onSave, pushEnabled }) {
 function SubscriptionPanel({ account, canTrack, trialDaysLeft, onUpgrade }) {
   const premium = isPremiumAccount(account);
   if(premium)return <Panel className="border-[#c9dec0] bg-gradient-to-br from-[#eff6e9] to-white dark:border-[#506b4c] dark:from-[#263c2a] dark:to-[#1d2a20]">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="mb-1 inline-flex items-center gap-1.5 text-[9px] font-extrabold tracking-[.18em] text-[#5d805c] dark:text-[#c0d7b4]"><Sparkles size={12}/> LIFEOS PREMIUM</div><h2 className="text-lg font-extrabold text-[#29452f] dark:text-[#eff6ea]">Your system. Your rules.</h2><p className="mt-1 text-[10px] text-[#71866d] dark:text-[#c3d7bc]">Unlimited tracking and full reminder customisation are unlocked.</p></div><StatusPill kind="cloud">Premium active</StatusPill></div>
-    {account?.subscriptionExpiresAt&&<p className="mt-3 text-[10px] text-[#71866d] dark:text-[#c3d7bc]">Renews / expires: {new Date(account.subscriptionExpiresAt).toLocaleDateString("en-IN")}</p>}
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="mb-1 inline-flex items-center gap-1.5 text-[9px] font-extrabold tracking-[.18em] text-[#5d805c] dark:text-[#c0d7b4]"><Sparkles size={12}/> LIFEOS PREMIUM</div><h2 className="text-lg font-extrabold text-[#29452f] dark:text-[#eff6ea]">Your system. Your rules.</h2><p className="mt-1 text-[10px] text-[#71866d] dark:text-[#c3d7bc]">Full tracking and personal reminder controls are unlocked.</p></div><StatusPill kind="cloud">Premium active</StatusPill></div>
+    <div className="mt-4 grid gap-2 border-t border-[#d8e5d2] pt-3 dark:border-[#405640] sm:grid-cols-3">
+      {[["Tracking","No 5-day cap while active"],["Reminders","Up to 20 personal schedules"],["Alerts","Text, image, video + phone / pop-up"]].map(([label,value])=><div key={label}><p className="text-[9px] font-extrabold uppercase tracking-[.12em] text-[#6c8969] dark:text-[#bbd2b2]">{label}</p><p className="mt-1 text-[10px] text-[#61785e] dark:text-[#d0dfc9]">{value}</p></div>)}
+    </div>
+    {account?.subscriptionExpiresAt&&<p className="mt-3 text-[10px] text-[#71866d] dark:text-[#c3d7bc]">Subscription expires: {new Date(account.subscriptionExpiresAt).toLocaleDateString("en-IN")}</p>}
   </Panel>;
   return <Panel className={canTrack?"border-amber-200 bg-gradient-to-br from-[#fff8e9] to-white dark:border-amber-900/60 dark:from-[#392f1e] dark:to-[#1d2a20]":"border-rose-200 bg-gradient-to-br from-[#fff1ec] to-white dark:border-rose-900/60 dark:from-[#3b2824] dark:to-[#1d2a20]"}>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div><div className="mb-1 inline-flex items-center gap-1.5 text-[9px] font-extrabold tracking-[.18em] text-amber-700 dark:text-amber-300"><Clock3 size={12}/> FREE ACCESS</div>
-        <h2 className="text-lg font-extrabold text-stone-900 dark:text-stone-50">{canTrack?trialDaysLeft+" days left in your free trial":"Your 5-day free trial has ended"}</h2>
-        <p className="mt-1 max-w-lg text-[10px] leading-5 text-stone-500 dark:text-stone-400">{canTrack?"Track your goals and daily actions during the five-day trial. Premium unlocks ongoing tracking and custom alerts.":"Your existing data is still here to view and export. Upgrade to resume editing, syncing and customising reminders."}</p>
+        <h2 className="text-lg font-extrabold text-stone-900 dark:text-stone-50">{canTrack?trialDaysLeft+" days left of your 5-day access":"Your 5-day free access has ended"}</h2>
+        <p className="mt-1 max-w-lg text-[10px] leading-5 text-stone-500 dark:text-stone-400">{canTrack?"Guest and free accounts can track for five days. Premium keeps tracking active and unlocks personal reminder controls.":"Your saved data stays available to view and export. Editing and new cloud sync pause until Premium is activated."}</p>
       </div>
-      <Button variant="primary" onClick={onUpgrade}><Sparkles size={13}/> Explore Premium</Button>
+      <Button variant="primary" onClick={onUpgrade}><Sparkles size={13}/> Compare plans</Button>
     </div>
     <div className="mt-4 grid grid-cols-2 gap-2 border-t border-stone-200/70 pt-3 dark:border-[#455044] sm:grid-cols-4">
-      {["5-day tracking","Basic reminder","View saved data","Local backup"].map(item=><span key={item} className="text-[9px] font-semibold text-stone-500 dark:text-stone-400"><Check size={11} className="mr-1 inline text-[#648668]"/>{item}</span>)}
+      {["5-day tracking","One standard reminder","View saved data","Export backup"].map(item=><span key={item} className="text-[9px] font-semibold text-stone-500 dark:text-stone-400"><Check size={11} className="mr-1 inline text-[#648668]"/>{item}</span>)}
     </div>
   </Panel>;
 }
 
 function PremiumUpgradeModal({ onClose }) {
-  return <AppModal title="Make LifeOS yours" eyebrow="UPGRADE YOUR PERSONAL SYSTEM" onClose={onClose} width="max-w-xl">
+  return <AppModal title="Choose how far you want to go" eyebrow="LIFEOS MEMBERSHIP" onClose={onClose} width="max-w-2xl">
     <div className="rounded-2xl bg-[#203f2d] p-5 text-white">
       <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[9px] font-extrabold tracking-[.16em] text-[#d0e3c4]"><Sparkles size={12}/> LIFEOS PREMIUM</div>
-      <h3 className="mt-3 text-2xl font-extrabold tracking-tight">Your goals. Unlimited time. Your reminders.</h3>
-      <p className="mt-2 text-[11px] leading-5 text-[#d1dfcf]">Keep tracking beyond five days and build reminders around the way you actually live and work.</p>
+      <h3 className="mt-3 text-2xl font-extrabold tracking-tight">Build a system around your life.</h3>
+      <p className="mt-2 text-[11px] leading-5 text-[#d1dfcf]">Keep your tracking active and shape reminders around your schedule, content and preferred alert method.</p>
     </div>
     <div className="my-4 grid gap-3 sm:grid-cols-2">
-      <div className="rounded-xl border border-stone-200 p-4 dark:border-[#39483b]"><p className="text-[9px] font-extrabold tracking-[.15em] text-stone-400">FREE</p><h4 className="mt-1 text-lg font-extrabold text-stone-900 dark:text-white">5 days</h4><p className="mt-2 text-[10px] leading-5 text-stone-500">Basic tracking, local workspace and one standard reminder.</p></div>
-      <div className="rounded-xl border-2 border-[#789878] bg-[#f3f7ef] p-4 dark:border-[#789878] dark:bg-[#29392c]"><p className="text-[9px] font-extrabold tracking-[.15em] text-[#628264] dark:text-[#bfd4b7]">PREMIUM</p><h4 className="mt-1 text-lg font-extrabold text-[#29452f] dark:text-white">Unlimited</h4><p className="mt-2 text-[10px] leading-5 text-[#657d62] dark:text-[#c7d8c0]">Full tracking, custom intervals, multiple reminders, image/video and pop-up alerts.</p></div>
+      <div className="rounded-xl border border-stone-200 p-4 dark:border-[#39483b]">
+        <p className="text-[9px] font-extrabold tracking-[.15em] text-stone-400">FREE · NO SUBSCRIPTION</p><h4 className="mt-1 text-xl font-extrabold text-stone-900 dark:text-white">5 days</h4>
+        <ul className="mt-3 space-y-2 text-[10px] leading-5 text-stone-500 dark:text-stone-300"><li>• Track goals, tasks and habits</li><li>• One standard reminder</li><li>• After day 5: view and export saved data</li><li>• No custom reminder schedule</li></ul>
+      </div>
+      <div className="rounded-xl border-2 border-[#789878] bg-[#f3f7ef] p-4 dark:border-[#789878] dark:bg-[#29392c]">
+        <p className="text-[9px] font-extrabold tracking-[.15em] text-[#628264] dark:text-[#bfd4b7]">PREMIUM · ACTIVE SUBSCRIPTION</p><h4 className="mt-1 text-xl font-extrabold text-[#29452f] dark:text-white">Personalised</h4>
+        <ul className="mt-3 space-y-2 text-[10px] leading-5 text-[#657d62] dark:text-[#c7d8c0]"><li>• Keep tracking while subscription is active</li><li>• Up to 20 custom reminders</li><li>• Any interval from 5 minutes to 7 days</li><li>• Text, image or video reminder content</li><li>• Phone notification, screen pop-up or both</li><li>• Custom active hours and weekdays</li></ul>
+      </div>
     </div>
-    <div className="rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">Online payment checkout is not connected yet. This screen does not charge you. Premium access can currently be activated by the LifeOS administrator after payment verification.</div>
-    <div className="mt-4 flex justify-end"><Button variant="primary" onClick={onClose}>Got it</Button></div>
+    <div className="rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">Payment checkout is not integrated yet. This comparison does not charge you. Premium activation is currently handled manually by the LifeOS administrator after payment verification. Image/video reminders currently use a public HTTPS link; direct upload is not available.</div>
+    <div className="mt-4 flex justify-end"><Button variant="primary" onClick={onClose}>Close</Button></div>
   </AppModal>;
 }
 
@@ -751,7 +811,7 @@ export default function App() {
   const isApproved = account?.status === "approved";
   const isAdmin = account?.role === "admin";
   const isPremium = isPremiumAccount(account, trialNow);
-  const trialEnd = account?.status === "approved" ? account?.trialEndsAt : addDays(localTrialStartedAt, FREE_TRIAL_DAYS);
+  const trialEnd = account?.trialEndsAt || addDays(localTrialStartedAt, FREE_TRIAL_DAYS);
   const canTrack = isPremium || Boolean(trialEnd && new Date(trialEnd).getTime() > trialNow);
   const trialDaysLeft = isPremium ? 0 : remainingTrialDays(trialEnd, trialNow);
   const tasksToday = useMemo(() => visible(data.tasks).filter(task=>task.date===TODAY()),[data.tasks]);
