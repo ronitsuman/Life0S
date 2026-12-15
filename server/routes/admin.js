@@ -38,15 +38,32 @@ router.patch("/accounts/:userId/subscription",async(req,res,next)=>{
   if(!["free","premium"].includes(plan))return res.status(400).json({error:"Choose free or premium.",code:"INVALID_PLAN"});
   const user=await User.findOne({_id:req.params.userId,role:"user",status:"approved"});
   if(!user)return res.status(404).json({error:"Approved account not found.",code:"ACCOUNT_NOT_FOUND"});
+  const now=new Date();
   if(plan==="premium"){
-   const expiresAt=req.body?.expiresAt?new Date(req.body.expiresAt):null;
-   if(expiresAt&&(!Number.isFinite(expiresAt.getTime())||expiresAt<=new Date()))return res.status(400).json({error:"Premium expiry must be a future date.",code:"INVALID_EXPIRY"});
-   user.plan="premium";user.subscriptionStatus="active";user.subscriptionStartedAt=new Date();user.subscriptionExpiresAt=expiresAt;
+   const durationDays=Number(req.body?.durationDays ?? 30);
+   if(!Number.isInteger(durationDays)||durationDays<1||durationDays>3650){
+    return res.status(400).json({error:"Premium duration must be between 1 and 3650 days.",code:"INVALID_DURATION"});
+   }
+   const oldExpiry=user.subscriptionStatus==="active"&&user.subscriptionExpiresAt&&user.subscriptionExpiresAt>now
+    ? user.subscriptionExpiresAt
+    : null;
+   const startsAt=oldExpiry?oldExpiry:now;
+   user.plan="premium";
+   user.subscriptionStatus="active";
+   if(!user.subscriptionStartedAt||!oldExpiry)user.subscriptionStartedAt=now;
+   user.subscriptionExpiresAt=new Date(startsAt.getTime()+durationDays*24*60*60*1000);
   }else{
-   user.plan="free";user.subscriptionStatus="cancelled";user.subscriptionExpiresAt=new Date();
+   user.plan="free";
+   user.subscriptionStatus="cancelled";
+   user.subscriptionExpiresAt=now;
   }
   await user.save();
-  return res.json({user:publicUser(user),message:"Account plan updated. Payment verification is managed separately."});
+  return res.json({
+   user:publicUser(user),
+   message:plan==="premium"
+    ? "Premium activated or extended by "+Number(req.body?.durationDays ?? 30)+" days."
+    : "Premium cancelled. The account is now on the free plan."
+  });
  }catch(error){return next(error);}
 });
 
