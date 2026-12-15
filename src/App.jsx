@@ -1074,7 +1074,7 @@ export default function App() {
   useEffect(()=>{
     const preferences=isApproved?account?.preferences||{}:localReminders;
     const enabled=isApproved?preferences.hourlyReminders!==false:localReminders.enabled;
-    if(!canTrack||isPremium||!enabled)return;
+    if(!canTrack||!enabled)return;
     const timeZone=isApproved?(preferences.timeZone||"Asia/Kolkata"):(Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata");
     const startHour=isApproved?(preferences.reminderStartHour??9):localReminders.startHour;
     const endHour=isApproved?(preferences.reminderEndHour??21):localReminders.endHour;
