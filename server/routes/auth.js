@@ -64,7 +64,12 @@ router.post("/register",authLimiter,async(req,res,next)=>{
   if(await User.exists({email}))return res.status(409).json({error:"An account request already exists for this email.",code:"EMAIL_EXISTS"});
   const passwordHash=await bcrypt.hash(password,12);
   const publicId="LIFE-"+randomBytes(4).toString("hex").toUpperCase();
-  const user=await User.create({publicId,requestedHandle,name,email,passwordHash,role:"user",status:"pending",plan:"free",subscriptionStatus:"none",requestedAt:new Date()});
+  const trialStartedAt = new Date();
+  const trialEndsAt = new Date(trialStartedAt.getTime() + FREE_TRIAL_DAYS * 24 * 60 * 60 * 1000);
+  const user=await User.create({
+   publicId,requestedHandle,name,email,passwordHash,role:"user",status:"pending",
+   plan:"free",subscriptionStatus:"none",requestedAt:trialStartedAt,trialStartedAt,trialEndsAt
+  });
   await regenerateSession(req,user._id);
   return res.status(201).json({user:publicUser(user),message:"Your LifeOS ID request has been sent to the administrator."});
  }catch(error){
@@ -88,8 +93,8 @@ router.get("/me",async(req,res,next)=>{
   if(!req.session?.userId)return res.json({authenticated:false});
   const user=await User.findById(req.session.userId);
   if(!user){req.session.destroy(()=>{});return res.json({authenticated:false});}
-  // Existing approved accounts receive a one-time five-day trial when first upgraded to this plan model.
-  if(user.status==="approved"&&!user.trialStartedAt&&user.plan!=="premium"&&user.role!=="admin"){
+  // Backfill a one-time five-day trial for older accounts; new accounts start at registration.
+  if(!user.trialStartedAt&&user.plan!=="premium"&&user.role!=="admin"){
     user.trialStartedAt=new Date();
     user.trialEndsAt=new Date(Date.now()+FREE_TRIAL_DAYS*24*60*60*1000);
     await user.save();
