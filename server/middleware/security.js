@@ -31,7 +31,7 @@ export function requireTrackingAccess(req, res, next) {
     return res.status(401).json({ error: "Sign in to continue.", code: "AUTH_REQUIRED" });
   }
 
-  // The first five days after ID approval are the free tracking trial.
+  // The five-day free tracking window starts when the account is registered.
   const now = new Date();
   const premium = req.user.role === "admin" ||
     (req.user.plan === "premium" &&
