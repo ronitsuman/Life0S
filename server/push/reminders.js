@@ -84,8 +84,18 @@ async function sendToUser(user, subscriptions, reminder, key) {
 }
 
 export function startHourlyReminderScheduler() {
-  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_SUBJECT) {
-    console.warn("Background push reminders are disabled until VAPID keys and VAPID_SUBJECT are configured.");
+  const missingVapidSettings = [
+    ["VAPID_PUBLIC_KEY", process.env.VAPID_PUBLIC_KEY],
+    ["VAPID_PRIVATE_KEY", process.env.VAPID_PRIVATE_KEY],
+    ["VAPID_SUBJECT", process.env.VAPID_SUBJECT]
+  ].filter(([, value]) => !value?.trim()).map(([name]) => name);
+
+  if (missingVapidSettings.length) {
+    console.info(
+      "LifeOS push scheduler not started. Configure " +
+      missingVapidSettings.join(", ") +
+      " to enable background push reminders."
+    );
     return null;
   }
 
