@@ -14,7 +14,7 @@ router.post("/subscribe",requireAuth,requireApproved,async(req,res,next)=>{
   const parsed=schema.safeParse(req.body?.subscription);
   if(!parsed.success)return res.status(400).json({error:"Invalid notification subscription.",code:"INVALID_SUBSCRIPTION"});
   if(new URL(parsed.data.endpoint).protocol!=="https:")return res.status(400).json({error:"Notification endpoints must use HTTPS.",code:"INVALID_ENDPOINT"});
-  await PushSubscription.findOneAndUpdate({endpoint:parsed.data.endpoint},{$set:{userId:req.user._id,endpoint:parsed.data.endpoint,subscription:parsed.data,lastUsedAt:new Date()},$setOnInsert:{createdAt:new Date()}},{upsert:true,new:true,runValidators:true});
+  await PushSubscription.findOneAndUpdate({endpoint:parsed.data.endpoint},{$set:{userId:req.user._id,endpoint:parsed.data.endpoint,subscription:parsed.data,lastUsedAt:new Date()},$setOnInsert:{createdAt:new Date()}},{upsert:true,returnDocument:"after",runValidators:true});
   return res.status(201).json({success:true});
  }catch(error){return next(error);}
 });
