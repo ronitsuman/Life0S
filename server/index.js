@@ -45,7 +45,10 @@ app.use(express.static(distPath,{index:false,maxAge:IS_PRODUCTION?"1h":0,setHead
 app.get(/^(?!\/api).*/,(req,res,next)=>res.sendFile(path.join(distPath,"index.html"),error=>{if(error)next(error);}));
 app.use((error,req,res,next)=>{
  if(res.headersSent)return next(error);const status=Number(error.status)>=400&&Number(error.status)<600?Number(error.status):500;
- if(status>=500)console.error("LifeOS server error:",error.message||error);
+ if(status>=500){
+  // Keep the detailed stack in server logs only; never expose it in the API response.
+  console.error("LifeOS server error:",IS_PRODUCTION?(error.message||error):error);
+ }
  return res.status(status).json({error:status>=500?"Something went wrong. Please try again.":error.message,code:error.code||"SERVER_ERROR"});
 });
 const server=app.listen(PORT,"0.0.0.0",()=>{console.log("LifeOS server listening on port "+PORT);startHourlyReminderScheduler();});
