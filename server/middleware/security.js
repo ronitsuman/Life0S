@@ -16,11 +16,13 @@ export function requireAdmin(req,res,next){
  if(req.user?.role!=="admin")return res.status(403).json({error:"Only the LifeOS administrator can do this.",code:"ADMIN_REQUIRED"});
  return next();
 }
-export function sameOriginMutation(expectedOrigin){
+export function sameOriginMutation(expectedOrigins){
+ const allowedOrigins=new Set((Array.isArray(expectedOrigins)?expectedOrigins:[expectedOrigins]).filter(Boolean));
  const methods=new Set(["POST","PUT","PATCH","DELETE"]);
  return (req,res,next)=>{
   if(!methods.has(req.method))return next();
-  if(!req.get("origin")||req.get("origin")!==expectedOrigin)return res.status(403).json({error:"This request did not come from the LifeOS app origin.",code:"ORIGIN_REJECTED"});
+  const requestOrigin=req.get("origin");
+  if(!requestOrigin||!allowedOrigins.has(requestOrigin))return res.status(403).json({error:"This request did not come from an allowed LifeOS app origin.",code:"ORIGIN_REJECTED"});
   const fetchSite=req.get("sec-fetch-site");
   if(fetchSite&&fetchSite!=="same-origin"&&fetchSite!=="none")return res.status(403).json({error:"Cross-site requests are not allowed.",code:"CROSS_SITE_REJECTED"});
   return next();
