@@ -46,8 +46,11 @@ export function getChallengeStats(challenge, today) {
 
 export function recordDailyCheckin(challenge, today, updatedAt = Date.now()) {
   const stats = getChallengeStats(challenge, today);
-  if (!stats.started || stats.finished || stats.todayChecked) {
-    return { challenge, added: false, reason: !stats.started ? "not-started" : stats.finished ? "finished" : "already-checked" };
+  if (!stats.started || today < challenge.startedAt || stats.finished || stats.todayChecked) {
+    const reason = !stats.started || today < challenge.startedAt
+      ? "not-started"
+      : stats.finished ? "finished" : "already-checked";
+    return { challenge, added: false, reason };
   }
 
   return {
