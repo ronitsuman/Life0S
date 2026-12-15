@@ -16,8 +16,8 @@ export function sanitizeWorkspace(input={}){
  const data={};
  for(const collection of Object.keys(FIELDS)){const incoming=Array.isArray(source[collection])?source[collection]:[];data[collection]=incoming.slice(0,MAX_ITEMS[collection]).map(item=>cleanItem(item,FIELDS[collection])).filter(Boolean);}
  const challenge=source.challenge&&typeof source.challenge==="object"?source.challenge:{};
- const checkedDays=Array.isArray(challenge.checkedDays)?[...new Set(challenge.checkedDays.filter(day=>typeof day==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(day)))].slice(0,35):[];
- data.challenge={startedAt:typeof challenge.startedAt==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(challenge.startedAt)?challenge.startedAt:null,checkedDays,updatedAt:Number.isFinite(Number(challenge.updatedAt))?Math.max(0,Number(challenge.updatedAt)):0};
+ const checkedDays=Array.isArray(challenge.checkedDays)?[...new Set(challenge.checkedDays.filter(day=>typeof day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(day)))].slice(0,35):[];
+ data.challenge={startedAt:typeof challenge.startedAt==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(challenge.startedAt)?challenge.startedAt:null,checkedDays,updatedAt:Number.isFinite(Number(challenge.updatedAt))?Math.max(0,Number(challenge.updatedAt)):0};
  return data;
 }
 function mergeCollection(currentItems,incomingItems){
