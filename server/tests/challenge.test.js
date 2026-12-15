@@ -73,3 +73,11 @@ test("same-challenge progress merges check-ins from multiple devices", () => {
   assert.deepEqual(merged.checkedDays, ["2026-12-01", "2026-12-03"]);
   assert.equal(merged.updatedAt, 20);
 });
+
+test("a device date before the challenge start cannot create a check-in", () => {
+  const challenge = createChallenge("2026-12-10");
+  const result = recordDailyCheckin(challenge, "2026-12-09", 100);
+  assert.equal(result.added, false);
+  assert.equal(result.reason, "not-started");
+  assert.deepEqual(result.challenge.checkedDays, []);
+});
