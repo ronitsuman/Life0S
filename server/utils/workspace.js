@@ -30,7 +30,7 @@ function mergeChallenge(current,incoming){
  if(!current.startedAt)return incoming;if(!incoming.startedAt)return current;
  if(current.startedAt===incoming.startedAt){
   const checkedDays=[...new Set([...current.checkedDays,...incoming.checkedDays])]
-   .filter(day=>/^\\d{4}-\\d{2}-\\d{2}$/.test(day)&&day>=current.startedAt)
+   .filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(day)&&day>=current.startedAt)
    .sort()
    .slice(0,35);
   return {startedAt:current.startedAt,checkedDays,updatedAt:Math.max(current.updatedAt||0,incoming.updatedAt||0)};
