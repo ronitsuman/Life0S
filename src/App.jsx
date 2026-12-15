@@ -865,7 +865,7 @@ function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminder
         </div>
         <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4 dark:border-[#344137]">
           {account?.status==="approved"
-            ? <Button variant={pushEnabled?"secondary":"primary"} disabled={pushBusy||!canTrack} onClick={togglePush}>{pushBusy?"Please wait…":pushEnabled?"Refresh device connection":"Enable notifications"}</Button>
+            ? <Button variant={pushEnabled?"secondary":"primary"} disabled={pushBusy||!canTrack} onClick={togglePush}>{pushBusy?"Please wait…":pushEnabled?"Disable notifications on this device":"Enable notifications"}</Button>
             : <Button onClick={onEnableLocalNotifications} disabled={!canTrack}><BellRing size={13}/> Allow device alerts</Button>}
           <Button variant="secondary" disabled={testBusy||!canTrack} onClick={runNotificationTest}>{testBusy?"Sending test…":<><BellRing size={13}/> Send test alert</>}</Button>
         </div>
