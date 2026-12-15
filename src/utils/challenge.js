@@ -28,7 +28,9 @@ export function getChallengeStats(challenge, today) {
   const done = checkedDays.length;
   const todayChecked = checkedDays.includes(today);
   const finished = done >= CHALLENGE_LENGTH;
-  const day = finished ? CHALLENGE_LENGTH : Math.min(CHALLENGE_LENGTH, done + (todayChecked ? 0 : 1));
+  // The displayed step is always the next check-in. Completing today's check-in
+  // advances the next step immediately, while the daily button stays locked today.
+  const day = finished ? CHALLENGE_LENGTH : Math.min(CHALLENGE_LENGTH, done + 1);
 
   return {
     started: true,
