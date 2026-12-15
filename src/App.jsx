@@ -804,12 +804,53 @@ function PremiumUpgradeModal({ onClose }) {
 
 function ReminderPopup({ reminder, onClose }) {
   if(!reminder)return null;
-  return <AppModal title={reminder.title||"LifeOS reminder"} eyebrow="A MOMENT FOR YOU" onClose={onClose}>
-    <p className="mb-4 whitespace-pre-wrap text-sm leading-6 text-stone-600 dark:text-stone-300">{reminder.message}</p>
-    {reminder.contentType==="image"&&reminder.mediaUrl&&<img src={reminder.mediaUrl} alt={reminder.title} className="max-h-[55vh] w-full rounded-xl object-contain"/>}
-    {reminder.contentType==="video"&&reminder.mediaUrl&&<video src={reminder.mediaUrl} controls autoPlay playsInline className="max-h-[55vh] w-full rounded-xl bg-black"/>}
-    <div className="mt-5 flex justify-end"><Button variant="primary" onClick={onClose}>Done</Button></div>
-  </AppModal>;
+  return <div
+    className="safe-top safe-bottom fixed inset-0 z-[70] flex items-center justify-center bg-[#102018]/45 p-2 backdrop-blur-md sm:p-6"
+    role="presentation"
+    onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}
+  >
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lifeos-reminder-title"
+      className="relative flex h-full max-h-[900px] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-white/80 bg-[linear-gradient(145deg,#fbfdf8_0%,#f0f6eb_56%,#f8faf5_100%)] shadow-[0_28px_100px_rgba(5,20,10,.28)] dark:border-[#435744] dark:bg-[linear-gradient(145deg,#26392b_0%,#1c2a20_58%,#202f24_100%)] sm:h-auto sm:max-h-[90dvh] sm:rounded-[32px]"
+    >
+      <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#cfe6b9]/55 blur-3xl dark:bg-[#8cae79]/15"/>
+      <div className="relative flex items-center justify-between gap-3 border-b border-[#dce8d6]/80 px-5 pb-4 pt-5 dark:border-white/10 sm:px-8 sm:pt-7">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/90 text-[#547c51] shadow-sm ring-1 ring-[#dce8d6] dark:bg-white/10 dark:text-[#d5edc8] dark:ring-white/10"><BellRing size={20}/></span>
+          <div className="min-w-0">
+            <p className="text-[9px] font-black tracking-[.2em] text-[#71906b] dark:text-[#b9d4ad]">LIFEOS · A MOMENT FOR YOU</p>
+            <p className="mt-1 text-[10px] font-semibold text-[#8b9a85] dark:text-[#aab9a7]">A gentle nudge for your next step</p>
+          </div>
+        </div>
+        <button onClick={onClose} aria-label="Close reminder" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#e0e9dc] bg-white/85 text-[#61745e] transition hover:bg-white hover:text-[#284b32] dark:border-white/10 dark:bg-white/10 dark:text-stone-200"><X size={18}/></button>
+      </div>
+
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-6 sm:px-8 sm:py-8">
+        <div className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-[#dce9d5] bg-white/75 px-3 py-1.5 text-[9px] font-extrabold tracking-[.12em] text-[#688463] shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-[#c1d9b8]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#91bd6f] shadow-[0_0_0_4px_rgba(145,189,111,.14)]"/> YOUR REMINDER
+        </div>
+        <h2 id="lifeos-reminder-title" className="max-w-xl break-words text-2xl font-black leading-tight tracking-[-.035em] text-[#203728] dark:text-stone-50 sm:text-3xl">
+          {reminder.title||"LifeOS reminder"}
+        </h2>
+        {reminder.message&&<p className="mt-5 whitespace-pre-wrap break-words rounded-2xl border border-white/90 bg-white/75 p-5 text-base leading-8 text-[#536653] shadow-[0_8px_28px_rgba(42,67,40,.045)] dark:border-white/10 dark:bg-white/[.06] dark:text-[#d0ddcd] sm:p-6 sm:text-lg">
+          {reminder.message}
+        </p>}
+        {reminder.contentType==="image"&&reminder.mediaUrl&&<div className="mt-5 rounded-2xl border border-white/90 bg-white/65 p-2 dark:border-white/10 dark:bg-black/10"><img src={reminder.mediaUrl} alt={reminder.title||"Reminder"} className="max-h-[42dvh] w-full rounded-xl object-contain sm:max-h-[48dvh]"/></div>}
+        {reminder.contentType==="video"&&reminder.mediaUrl&&<div className="mt-5 overflow-hidden rounded-2xl bg-black shadow-lg"><video src={reminder.mediaUrl} controls playsInline className="max-h-[42dvh] w-full sm:max-h-[48dvh]"/></div>}
+        {!reminder.message&&reminder.contentType!=="image"&&reminder.contentType!=="video"&&<p className="mt-5 text-sm leading-7 text-[#71816f] dark:text-[#b8c8b4]">Pause for a breath. Choose one small action and give it your attention.</p>}
+        <div className="mt-auto min-h-5"/>
+      </div>
+
+      <div className="relative border-t border-[#dce8d6]/80 bg-white/55 px-5 pb-5 pt-4 dark:border-white/10 dark:bg-black/10 sm:px-8 sm:pb-7">
+        <button onClick={onClose} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#294d35] px-5 py-3 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(41,77,53,.2)] transition hover:bg-[#355f42] active:scale-[.99] dark:bg-[#cfe6b8] dark:text-[#1d3424] dark:hover:bg-[#dcefca]">
+          <CheckCircle2 size={18}/> Done, back to my day
+        </button>
+        <p className="mt-3 text-center text-[9px] font-medium text-[#879684] dark:text-[#9eaf9c]">One small step is enough.</p>
+      </div>
+    </section>
+  </div>;
 }
 
 function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onEnableLocalNotifications, onDisablePush, onTestNotifications, pushEnabled, pushServerConfigured, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear, isPremium, canTrack, trialDaysLeft, onUpgrade, onSaveReminders }) {
