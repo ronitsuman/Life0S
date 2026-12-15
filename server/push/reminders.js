@@ -133,15 +133,14 @@ export function startHourlyReminderScheduler() {
             const key = String(reminder.id).slice(0, 60) + "-" + localMinuteKey;
             await sendToUser(user, subscriptions, reminder, key);
           }
-          continue;
         }
 
-        // Free trial keeps one standard hourly reminder. Its schedule is intentionally not customisable.
+        // The standard hourly reset is available on both Free trial and Premium.
         if (preferences.hourlyReminders === false || clock.minute !== 0) continue;
         const start = Number.isInteger(preferences.reminderStartHour) ? preferences.reminderStartHour : 9;
         const end = Number.isInteger(preferences.reminderEndHour) ? preferences.reminderEndHour : 21;
         if (clock.hour < start || clock.hour >= end) continue;
-        const key = "free-default-" + clock.date + "-" + String(clock.hour).padStart(2, "0");
+        const key = "standard-default-" + clock.date + "-" + String(clock.hour).padStart(2, "0");
         await sendToUser(user, subscriptions, {
           id: "free-default",
           title: "LifeOS · Hourly reset",
