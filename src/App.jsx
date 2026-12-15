@@ -8,6 +8,7 @@ import {
   Target, Trash2, Upload, UserRound, Users, Wallet, X, Zap
 } from "lucide-react";
 import { apiRequest } from "./api.js";
+import { createChallenge, getChallengeStats, mergeChallengeProgress, recordDailyCheckin } from "./utils/challenge.js";
 
 const DATA_KEY = "lifeos-local-v3";
 const GUEST_DATA_KEY = DATA_KEY + ":guest";
@@ -94,9 +95,7 @@ function mergeLocalWorkspaces(baseInput, incomingInput) {
     tasks: mergeByNewest(base.tasks, incoming.tasks),
     habits: mergeByNewest(base.habits, incoming.habits),
     notes: mergeByNewest(base.notes, incoming.notes),
-    challenge: (incoming.challenge.updatedAt || 0) >= (base.challenge.updatedAt || 0)
-      ? incoming.challenge
-      : base.challenge
+    challenge: mergeChallengeProgress(base.challenge, incoming.challenge)
   };
 }
 function accountStorageKey(user) {
@@ -212,11 +211,14 @@ function AppModal({ title, eyebrow, onClose, children, width = "max-w-lg" }) {
   </div>;
 }
 function Topbar({ view, account, syncStatus, onAccount, onTheme, theme, onMenu }) {
-  const labels = { home: "Overview", goals: "My goals", today: "Daily actions", notes: "Notes", settings: "Settings", admin: "Admin requests" };
-  return <header className="safe-top sticky top-0 z-30 flex h-[66px] items-center justify-between border-b border-stone-200/80 bg-[#f4f7f1]/90 px-4 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#172019]/90 sm:px-7 lg:px-10">
+  const labels = { home: "Overview", goals: "My goals", today: "Daily actions", notes: "Notes", settings: "Settings", admin: "Admin control" };
+  return <header className="safe-top sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-[#e5ebe5]/80 bg-white/85 px-4 shadow-[0_5px_25px_rgba(24,45,30,.035)] backdrop-blur-2xl dark:border-[#303b31] dark:bg-[#172019]/90 sm:px-7 lg:px-10">
     <div className="flex min-w-0 items-center gap-3">
-      <button onClick={onMenu} className="grid h-9 w-9 place-items-center rounded-xl border border-stone-200 bg-white text-stone-600 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200 lg:hidden" aria-label="Open menu"><Menu size={17} /></button>
-      <div className="flex min-w-0 items-center gap-2 text-xs"><span className="hidden text-stone-400 sm:inline">LifeOS</span><ChevronRight size={13} className="hidden text-stone-300 sm:block" /><strong className="truncate text-stone-800 dark:text-stone-100">{labels[view] || "Overview"}</strong></div>
+      <button onClick={onMenu} className="grid h-10 w-10 place-items-center rounded-2xl border border-[#e4ebe3] bg-white text-stone-600 shadow-sm dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200 lg:hidden" aria-label="Open menu"><Menu size={18} /></button>
+      <div className="min-w-0">
+        <p className="hidden text-[9px] font-extrabold uppercase tracking-[.2em] text-[#8b9a8a] sm:block">LIFEOS WORKSPACE</p>
+        <strong className="block truncate text-sm font-extrabold tracking-tight text-[#1f3024] dark:text-stone-100">{labels[view] || "Overview"}</strong>
+      </div>
     </div>
     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
       <div className="hidden sm:block">
@@ -226,42 +228,45 @@ function Topbar({ view, account, syncStatus, onAccount, onTheme, theme, onMenu }
           account?.status === "pending" ? <StatusPill kind="pending"><Clock3 size={11} /> Awaiting approval</StatusPill> :
           <StatusPill kind="local"><CloudOff size={11} /> Local mode</StatusPill>}
       </div>
-      <button onClick={onTheme} className="grid h-9 w-9 place-items-center rounded-xl border border-stone-200 bg-white text-stone-600 hover:border-stone-300 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200" aria-label="Toggle theme">{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
-      <button onClick={onAccount} className="flex h-9 items-center gap-2 rounded-xl border border-stone-200 bg-white px-2.5 text-[10px] font-bold text-stone-600 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200 sm:px-3">
-        <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#dfead8] text-[10px] text-[#426b4b] dark:bg-[#344d37] dark:text-[#c8dec0]">{account?.role === "admin" ? "A" : account?.name?.slice(0, 1)?.toUpperCase() || "Y"}</span>
+      <button onClick={onTheme} className="grid h-10 w-10 place-items-center rounded-2xl border border-[#e4ebe3] bg-white text-stone-600 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200" aria-label="Toggle theme">{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
+      <button onClick={onAccount} className="flex h-10 items-center gap-2 rounded-2xl border border-[#e4ebe3] bg-white px-2.5 text-[10px] font-bold text-stone-600 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200 sm:px-3">
+        <span className="grid h-7 w-7 place-items-center rounded-xl bg-gradient-to-br from-[#d7f36b] to-[#a9d99a] text-[10px] font-black text-[#253c2c]">{account?.role === "admin" ? "A" : account?.name?.slice(0, 1)?.toUpperCase() || "Y"}</span>
         <span className="hidden max-w-24 truncate sm:inline">{account?.publicId || "Connect ID"}</span><ChevronDown size={12} />
       </button>
     </div>
   </header>;
 }
+
 function Sidebar({ view, account, onNavigate, onAccount }) {
-  const items = [...MAIN_NAV, ...(account?.role === "admin" ? [{ id: "admin", label: "Admin requests", icon: Users }] : [])];
-  return <aside className="fixed inset-y-0 left-0 z-20 hidden w-[252px] flex-col border-r border-stone-200/80 bg-white px-5 py-7 dark:border-[#303b31] dark:bg-[#1c281f] lg:flex">
+  const items = [...MAIN_NAV, ...(account?.role === "admin" ? [{ id: "admin", label: "Admin control", icon: ShieldCheck }] : [])];
+  return <aside className="fixed inset-y-0 left-0 z-20 hidden w-[264px] flex-col border-r border-[#243b2d] bg-[#14251c] px-5 py-7 text-white shadow-[12px_0_40px_rgba(18,37,26,.08)] lg:flex">
     <button onClick={() => onNavigate("home")} className="mb-10 flex items-center gap-3 px-2 text-left">
-      <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-[#426b4b] text-xl font-black text-white shadow-sm">L</span>
-      <span><strong className="block text-lg font-extrabold tracking-tight text-stone-900 dark:text-stone-50">LifeOS</strong><small className="mt-0.5 block text-[8px] font-extrabold tracking-[.2em] text-stone-400">YOUR PERSONAL SPACE</small></span>
+      <span className="grid h-11 w-11 place-items-center rounded-[16px] bg-gradient-to-br from-[#d7f36b] to-[#9bcf8b] text-xl font-black text-[#203b2a] shadow-[0_8px_24px_rgba(180,218,117,.22)]">L</span>
+      <span><strong className="block text-xl font-black tracking-tight text-white">LifeOS<span className="text-[#d7f36b]">.</span></strong><small className="mt-0.5 block text-[8px] font-bold tracking-[.2em] text-[#8da391]">YOUR PERSONAL SPACE</small></span>
     </button>
-    <p className="mb-3 px-3 text-[9px] font-extrabold tracking-[.2em] text-stone-400">YOUR WORKSPACE</p>
-    <nav className="space-y-1">
-      {items.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={"flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[12px] font-bold transition " + (view === id ? "bg-[#eaf1e7] text-[#3e6244] dark:bg-[#2a3c2d] dark:text-[#c4dabb]" : "text-stone-500 hover:bg-stone-50 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-[#27352a] dark:hover:text-stone-100")}>
-        <Icon size={17} strokeWidth={1.9} /><span>{label}</span>
-        {id === "goals" && <span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-[9px] text-stone-400 dark:bg-[#1b261e]">{account?.status === "approved" ? "∞" : " "}</span>}
+    <p className="mb-3 px-3 text-[9px] font-extrabold tracking-[.2em] text-[#829887]">WORKSPACE</p>
+    <nav className="space-y-1.5">
+      {items.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={"group flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3.5 text-left text-[12px] font-bold transition-all duration-200 " + (view === id ? "border-white/10 bg-white/[.11] text-[#d7f36b] shadow-[inset_3px_0_0_#d7f36b,0_8px_20px_rgba(0,0,0,.08)]" : "border-transparent text-[#a9b9ac] hover:border-white/5 hover:bg-white/[.06] hover:text-white")}>
+        <Icon size={17} strokeWidth={2} className={view===id?"text-[#d7f36b]":"text-[#78917e] group-hover:text-white"}/><span>{label}</span>
+        {id === "goals" && <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[9px] text-[#b7c8b9]">{account?.status === "approved" ? "∞" : ""}</span>}
       </button>)}
     </nav>
     <div className="mt-auto">
-      <div className="mb-5 rounded-2xl bg-[#eef4e9] p-4 dark:bg-[#29392c]">
-        <Sparkles size={17} className="mb-3 text-[#648468]" />
-        <p className="text-[12px] font-bold leading-5 text-[#354e37] dark:text-[#d4e4ce]">You don't need a perfect day. Just a meaningful next step.</p>
-        <p className="mt-3 text-[8px] font-extrabold tracking-[.18em] text-[#849b80]">35 DAYS. ONE DAY AT A TIME.</p>
+      <div className="relative mb-5 overflow-hidden rounded-[22px] border border-white/10 bg-gradient-to-br from-[#244b35] to-[#1b3326] p-4 shadow-lg">
+        <div className="pointer-events-none absolute -right-5 -top-7 h-24 w-24 rounded-full bg-[#d7f36b]/10 blur-2xl"/>
+        <Sparkles size={18} className="mb-3 text-[#d7f36b]" />
+        <p className="relative text-[12px] font-bold leading-5 text-[#edf5e9]">You don't need a perfect day. Just a meaningful next step.</p>
+        <p className="mt-3 text-[8px] font-extrabold tracking-[.18em] text-[#b9d17e]">35 CHECK-INS. ONE DAY AT A TIME.</p>
       </div>
-      <button onClick={onAccount} className="flex w-full items-center gap-3 border-t border-stone-100 px-2 pt-4 text-left dark:border-[#303b31]">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-[#dfead8] text-xs font-extrabold text-[#426b4b] dark:bg-[#344d37] dark:text-[#c8dec0]">{account?.role === "admin" ? "A" : account?.name?.slice(0, 1)?.toUpperCase() || "Y"}</span>
-        <span className="min-w-0 flex-1"><strong className="block truncate text-[11px] text-stone-800 dark:text-stone-100">{account?.name || "Local workspace"}</strong><small className="mt-0.5 block truncate text-[9px] text-stone-400">{account?.publicId || "No account connected"}</small></span>
-        <ChevronRight size={14} className="text-stone-300" />
+      <button onClick={onAccount} className="flex w-full items-center gap-3 border-t border-white/10 px-2 pt-4 text-left">
+        <span className="grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-[#d7f36b] to-[#a9d99a] text-xs font-black text-[#203b2a]">{account?.role === "admin" ? "A" : account?.name?.slice(0, 1)?.toUpperCase() || "Y"}</span>
+        <span className="min-w-0 flex-1"><strong className="block truncate text-[11px] text-white">{account?.name || "Local workspace"}</strong><small className="mt-0.5 block truncate text-[9px] text-[#8da391]">{account?.publicId || "No account connected"}</small></span>
+        <ChevronRight size={14} className="text-[#829887]" />
       </button>
     </div>
   </aside>;
 }
+
 function MobileNav({ view, account, onNavigate }) {
   const items = [
     ...MAIN_NAV.filter(item => item.id !== "settings"),
@@ -276,41 +281,90 @@ function MobileNav({ view, account, onNavigate }) {
 }
 function ChallengeCard({ challenge, onStart, onCheckin }) {
   const today = TODAY();
-  const isStarted = Boolean(challenge.startedAt);
-  const checked = challenge.checkedDays.includes(today);
-  const done = challenge.checkedDays.filter(dayValue => dateOrdinal(dayValue) >= dateOrdinal(challenge.startedAt || today)).length;
-  const isFinished = isStarted && done >= 35;
-  const day = isStarted ? Math.min(35, done + (checked ? 0 : 1)) : 1;
-  const percent = Math.round(Math.min(35, done) / 35 * 100);
-  const week = Math.min(4, Math.floor((Math.max(1, day) - 1) / 7));
-  return <section className="relative mb-5 overflow-hidden rounded-[24px] bg-[#203f2d] p-5 text-white shadow-[0_15px_40px_rgba(35,73,45,.15)] sm:p-7">
-    <div className="pointer-events-none absolute -right-14 -top-24 h-72 w-72 rounded-full border border-white/10 shadow-[0_0_0_30px_rgba(255,255,255,.025),0_0_0_68px_rgba(255,255,255,.02)]" />
-    <div className="relative z-10 grid gap-5 lg:grid-cols-[1fr_265px] lg:items-center">
+  const stats = getChallengeStats(challenge, today);
+  const isStarted = stats.started;
+  const weekTheme = WEEK_THEMES[stats.week];
+
+  return <section className="relative mb-6 overflow-hidden rounded-[30px] bg-[linear-gradient(118deg,#10291e_0%,#194d36_52%,#24624b_100%)] p-5 text-white shadow-[0_24px_65px_rgba(23,72,46,.2)] sm:p-7 lg:p-8">
+    <div className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full border border-white/10 shadow-[0_0_0_35px_rgba(255,255,255,.025),0_0_0_75px_rgba(255,255,255,.02)]"/>
+    <div className="pointer-events-none absolute -bottom-32 left-[38%] h-72 w-72 rounded-full bg-[#b8e968]/10 blur-[90px]"/>
+    <div className="relative z-10 grid gap-7 lg:grid-cols-[1fr_330px] lg:items-center">
       <div>
-        <div className="mb-3 flex flex-wrap items-center gap-2"><span className="rounded-full bg-white/10 px-2.5 py-1 text-[9px] font-extrabold tracking-[.15em] text-[#d4e6ca]">YOUR 35-CHECK-IN RESET</span><span className="inline-flex items-center gap-1 text-[9px] text-[#c2d5c1]"><Flame size={12} /> Progress over perfection</span></div>
-        <h2 className="max-w-xl text-[23px] font-extrabold leading-tight tracking-[-.045em] sm:text-[28px]">{isFinished ? "You showed up for 35 days." : "Make the next 35 days count."}</h2>
-        <p className="mt-2 max-w-lg text-[11px] leading-5 text-[#c8d9c8] sm:text-xs">{isStarted ? "Day " + day + " of 35 · " + WEEK_THEMES[week] + ". A missed day does not reset your progress. Come back and do the next check-in." : "One daily check-in. A few meaningful actions. A little more consistency than yesterday."}</p>
-        <div className="mt-5 max-w-md">
-          <div className="mb-2 flex items-center justify-between text-[10px]"><span className="text-[#c4d7c3]">{isStarted ? Math.min(done,35) + " of 35 check-ins complete" : "Your journey starts with one check-in"}</span><strong>{isStarted ? percent + "%" : "35 days"}</strong></div>
-          <div className="h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#c7dfaa] transition-all duration-500" style={{ width: (isStarted ? percent : 0) + "%" }} /></div>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d7f36b]/25 bg-[#d7f36b]/10 px-3 py-1.5 text-[9px] font-extrabold tracking-[.15em] text-[#e1f79b]"><Sparkles size={11}/> 35 CHECK-IN CHALLENGE</span>
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#c4d9c9]"><Flame size={13} className="text-[#d7f36b]"/> Progress, not perfection</span>
+        </div>
+        <h2 className="max-w-xl text-[27px] font-black leading-[1.12] tracking-[-.045em] sm:text-[34px] lg:text-[39px]">{stats.finished ? "You kept 35 promises to yourself." : "Small promises. Big personal progress."}</h2>
+        <p className="mt-3 max-w-xl text-[12px] leading-6 text-[#d0e1d4] sm:text-sm">{!isStarted
+          ? "Start a 35-check-in journey. Show up once a day, and build consistency at your own pace."
+          : stats.todayChecked
+            ? "Today's check-in is complete. Your next one is Check-in " + stats.day + ". " + weekTheme + "."
+            : "Check-in " + stats.day + " is ready. " + weekTheme + ". Missed days do not erase your completed check-ins."}</p>
+
+        <div className="mt-6 grid max-w-[420px] grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-white/10 bg-white/[.07] p-3.5 backdrop-blur">
+            <p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#a9c6b1]">Completed</p>
+            <p className="mt-1 text-2xl font-black tracking-tight text-white">{stats.done}<span className="ml-1 text-xs font-bold text-[#b9d0bf]">/ 35</span></p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/[.07] p-3.5 backdrop-blur">
+            <p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#a9c6b1]">Remaining</p>
+            <p className="mt-1 text-2xl font-black tracking-tight text-white">{Math.max(0,35-stats.done)}<span className="ml-1 text-xs font-bold text-[#b9d0bf]">check-ins</span></p>
+          </div>
+        </div>
+        <div className="mt-5 max-w-[420px]">
+          <div className="mb-2 flex items-center justify-between text-[10px]"><span className="font-semibold text-[#c4d9c9]">Your journey progress</span><strong className="text-[#e4f7b2]">{stats.percent}%</strong></div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-gradient-to-r from-[#d7f36b] to-[#a8e5a0] shadow-[0_0_15px_rgba(215,243,107,.45)] transition-all duration-700" style={{width:stats.percent+"%"}}/></div>
         </div>
       </div>
-      <div className="relative z-10 rounded-2xl border border-white/10 bg-white/[.07] p-4 backdrop-blur-sm">
-        <div className="mb-3 flex items-center justify-between"><span className="text-[10px] font-bold text-[#d2e1cf]">TODAY'S PROMISE</span><CalendarDays size={15} className="text-[#b9d2b0]" /></div>
-        {isFinished ? <><div className="mb-3 flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#d0e4b8] text-[#27462f]"><Award size={20} /></div><div><strong className="block text-sm font-extrabold">Journey complete</strong><span className="mt-1 block text-[9px] text-[#c6d7c5]">35 meaningful check-ins.</span></div></div><Button variant="primary" onClick={onStart} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]"><RefreshCw size={13}/> Start a new 35-day reset</Button></>
-        : isStarted ? <><div className="mb-3 flex items-end justify-between"><div><strong className="text-4xl font-extrabold tracking-tight">{day}<span className="text-base text-[#bfd1bd]">/35</span></strong><p className="mt-1 text-[9px] text-[#c6d7c5]">Next check-in</p></div><div className="grid h-11 w-11 place-items-center rounded-xl bg-[#d0e4b8] text-[#27462f]"><Award size={20} /></div></div><Button variant="primary" onClick={onCheckin} disabled={checked} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]">{checked ? <><CheckCircle2 size={14} /> Today's check-in done</> : <><Check size={14} /> I showed up today</>}</Button></>
-        : <><p className="mb-4 text-sm font-bold text-white">Start small. Stay honest. Keep going.</p><Button variant="primary" onClick={onStart} className="w-full !bg-[#d0e4b8] !text-[#27462f] hover:!bg-[#dff0ce]"><Zap size={14} /> Start my 35-day journey</Button></>}
+
+      <div className="relative overflow-hidden rounded-[26px] border border-white/15 bg-white/[.09] p-5 shadow-[0_15px_45px_rgba(0,0,0,.12)] backdrop-blur-xl sm:p-6">
+        <div className="mb-5 flex items-center justify-between">
+          <div><p className="text-[9px] font-extrabold tracking-[.18em] text-[#b8d0bf]">YOUR DAILY PROMISE</p><p className="mt-1 text-sm font-extrabold text-white">{stats.finished?"Challenge completed":!isStarted?"Ready when you are":stats.todayChecked?"You showed up today":"One check-in at a time"}</p></div>
+          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#d7f36b]/15 text-[#d7f36b]"><CalendarDays size={19}/></span>
+        </div>
+        <div className="flex items-center gap-5">
+          <div className="grid h-[116px] w-[116px] shrink-0 place-items-center rounded-full p-[8px] shadow-[0_0_35px_rgba(215,243,107,.08)]" style={{background:"conic-gradient(#d7f36b "+stats.percent+"%, rgba(255,255,255,.13) 0)"}}>
+            <div className="flex h-full w-full flex-col items-center justify-center rounded-full bg-[#173d2c]">
+              <strong className="text-[30px] font-black leading-none text-white">{stats.done}</strong>
+              <span className="mt-1 text-[8px] font-extrabold tracking-[.16em] text-[#b5cdb9]">OF 35 DONE</span>
+            </div>
+          </div>
+          <div className="min-w-0">
+            {stats.finished
+              ? <><p className="text-lg font-black leading-tight text-white">35 promises kept.</p><p className="mt-1 text-[10px] leading-5 text-[#c6d9ca]">You've completed this journey.</p></>
+              : !isStarted
+                ? <><p className="text-lg font-black leading-tight text-white">Start your reset.</p><p className="mt-1 text-[10px] leading-5 text-[#c6d9ca]">Your first check-in starts today.</p></>
+                : stats.todayChecked
+                  ? <><p className="text-lg font-black leading-tight text-white">Nice work.</p><p className="mt-1 text-[10px] leading-5 text-[#c6d9ca]">Next: Check-in {stats.day}. Come back tomorrow.</p></>
+                  : <><p className="text-lg font-black leading-tight text-white">Check-in {stats.day}</p><p className="mt-1 text-[10px] leading-5 text-[#c6d9ca]">A small win is still a win.</p></>}
+          </div>
+        </div>
+        <div className="mt-5">
+          {stats.finished
+            ? <Button variant="primary" onClick={onStart} className="w-full !rounded-2xl !bg-[#d7f36b] !text-[#203b2a] shadow-[0_8px_25px_rgba(215,243,107,.18)] hover:!bg-[#e5f995]"><RefreshCw size={14}/> Start a new 35-check-in reset</Button>
+            : !isStarted
+              ? <Button variant="primary" onClick={onStart} className="w-full !rounded-2xl !bg-[#d7f36b] !text-[#203b2a] shadow-[0_8px_25px_rgba(215,243,107,.18)] hover:!bg-[#e5f995]"><Zap size={14}/> Start my challenge</Button>
+              : <Button variant="primary" onClick={onCheckin} disabled={stats.todayChecked} className="w-full !rounded-2xl !bg-[#d7f36b] !text-[#203b2a] shadow-[0_8px_25px_rgba(215,243,107,.18)] hover:!bg-[#e5f995]">
+                  {stats.todayChecked?<><CheckCircle2 size={15}/> Today's check-in complete</>:<><Check size={15}/> I showed up today</>}
+                </Button>}
+        </div>
+        <p className="mt-3 text-center text-[9px] leading-4 text-[#b9d0bf]">35 check-ins total · Not a consecutive-day streak</p>
       </div>
     </div>
-    {isStarted && <div className="relative z-10 mt-5 grid grid-cols-7 gap-1.5 sm:grid-cols-14 lg:grid-cols-35">
-      {Array.from({ length: 35 }, (_, index) => {
-        const isDone = index < Math.min(done,35);
-        const isCurrent = !isFinished && index + 1 === day;
-        return <div key={index} title={"Check-in " + (index + 1) + (isDone ? " · complete" : "")} className={"grid h-7 place-items-center rounded-lg text-[9px] font-bold " + (isDone ? "bg-[#cfe5b5] text-[#23442d]" : isCurrent ? "border border-[#d1e5b9] bg-white/15 text-white" : "bg-white/[.08] text-[#b9cdb8]")}>{isDone ? <Check size={12} /> : index + 1}</div>;
-      })}
+
+    {isStarted && <div className="relative z-10 mt-7 border-t border-white/10 pt-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><p className="text-[10px] font-extrabold tracking-[.12em] text-white">YOUR CHECK-IN MILESTONES</p><p className="mt-1 text-[9px] text-[#b9d0bf]">Each mark represents one completed daily check-in.</p></div><span className="rounded-full bg-white/10 px-2.5 py-1 text-[9px] font-bold text-[#d3e3d6]">{stats.done} / 35</span></div>
+      <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-14 xl:grid-cols-[repeat(35,minmax(0,1fr))]">
+        {Array.from({length:35},(_,index)=>{
+          const isDone=index<stats.done;
+          const isCurrent=!stats.finished&&!stats.todayChecked&&index===stats.done;
+          return <div key={index} title={"Check-in "+(index+1)+(isDone?" · complete":isCurrent?" · next up":" · remaining")} className={"grid h-8 min-w-0 place-items-center rounded-xl text-[9px] font-extrabold transition sm:h-9 "+(isDone?"bg-[#d7f36b] text-[#1f3b29] shadow-[0_3px_12px_rgba(215,243,107,.16)]":isCurrent?"border border-[#d7f36b] bg-white/15 text-[#eff9c9]":"bg-white/[.08] text-[#b9cdb8]")}>{isDone?<Check size={12}/>:index+1}</div>;
+        })}
+      </div>
     </div>}
   </section>;
 }
+
 function TaskRow({ task, onToggle, onDelete }) {
   return <div className="group flex items-center gap-3 border-b border-stone-100 py-3 last:border-0 dark:border-[#303b31]">
     <button onClick={() => onToggle(task.id)} aria-label={task.done ? "Mark incomplete" : "Mark complete"} className={"grid h-[19px] w-[19px] shrink-0 place-items-center rounded-md border transition " + (task.done ? "border-[#5e805f] bg-[#5e805f] text-white dark:border-[#a7c69e] dark:bg-[#a7c69e] dark:text-[#203024]" : "border-stone-300 bg-white text-transparent hover:border-[#739274] dark:border-[#59675a] dark:bg-[#202c22]")}><Check size={12} strokeWidth={3} /></button>
@@ -324,32 +378,46 @@ function Dashboard({ data, onNavigate, onStartChallenge, onCheckin, onAddGoal, o
   const goals = visible(data.goals).filter(goal => !goal.done);
   const average = goals.length ? Math.round(goals.reduce((sum, goal) => sum + (Number(goal.progress) || 0), 0) / goals.length) : 0;
   const [quickTask, setQuickTask] = useState("");
+  const formattedDate = new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long"}).format(new Date());
+  const metrics = [
+    {label:"Active goals",value:goals.length,detail:"Things you are building",icon:Target,gradient:"from-[#e9f8e9] to-[#f7fcf5]",ink:"text-[#35754b]",dark:"dark:from-[#263e2b] dark:to-[#1c2b20]"},
+    {label:"Today's actions",value:completed+"/"+todayTasks.length,detail:todayTasks.length?Math.round(completed/todayTasks.length*100)+"% completed":"Ready for your first task",icon:CheckCircle2,gradient:"from-[#eeeaff] to-[#f8f6ff]",ink:"text-[#7563c7]",dark:"dark:from-[#302c48] dark:to-[#202033]"},
+    {label:"Average progress",value:average+"%",detail:"Across active goals",icon:Activity,gradient:"from-[#fff0e4] to-[#fff9f3]",ink:"text-[#c97838]",dark:"dark:from-[#453326] dark:to-[#2e251f]"}
+  ];
   return <>
-    <Heading eyebrow={new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date()).toUpperCase()} title="A little better than yesterday." description="No pressure to fix everything today. Bas next right step choose karo." action={<Button variant="primary" onClick={onAddGoal}><Plus size={15} /> Add a goal</Button>} />
-    <ChallengeCard challenge={data.challenge} onStart={onStartChallenge} onCheckin={onCheckin} />
-    <section className="mb-5 grid grid-cols-3 gap-2.5 sm:gap-4">
-      {[
-        { label: "Active goals", value: goals.length, sub: "Things in motion", icon: Target },
-        { label: "Today's actions", value: completed + "/" + todayTasks.length, sub: "Small wins count", icon: CheckCircle2 },
-        { label: "Goal progress", value: average + "%", sub: "Average progress", icon: Activity }
-      ].map(({ label, value, sub, icon: Icon }) => <Panel key={label} className="!rounded-2xl !p-3 sm:!p-5"><div className="flex items-center justify-between gap-1"><span className="text-[9px] font-bold text-stone-500 dark:text-stone-400 sm:text-[11px]">{label}</span><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#edf3e9] text-[#5b7c5b] dark:bg-[#2d402f] dark:text-[#bbd2b2]"><Icon size={14} /></span></div><p className="mt-3 text-[23px] font-extrabold tracking-tight text-stone-900 dark:text-stone-50 sm:text-[28px]">{value}</p><p className="mt-1 hidden text-[9px] text-stone-400 sm:block">{sub}</p></Panel>)}
+    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#e0eadb] bg-white/80 px-3 py-1.5 shadow-sm dark:border-[#39483b] dark:bg-[#202c22]"><span className="h-2 w-2 rounded-full bg-[#95c95d] shadow-[0_0_0_4px_rgba(149,201,93,.15)]"/><span className="text-[9px] font-extrabold uppercase tracking-[.15em] text-[#6c846b] dark:text-[#b7cbb0]">{formattedDate}</span></div>
+        <h1 className="text-[32px] font-black leading-[1.05] tracking-[-.055em] text-[#1b2c20] dark:text-stone-50 sm:text-[40px]">Let's make today count<span className="text-[#8fb957]">.</span></h1>
+        <p className="mt-2 max-w-xl text-xs leading-6 text-stone-500 dark:text-stone-400 sm:text-sm">One clear priority. A few small wins. Bas aaj ka next step.</p>
+      </div>
+      <Button variant="primary" className="!rounded-2xl !px-5 !py-3" onClick={onAddGoal}><Plus size={15}/> Add a goal</Button>
+    </div>
+    <ChallengeCard challenge={data.challenge} onStart={onStartChallenge} onCheckin={onCheckin}/>
+    <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+      {metrics.map(({label,value,detail,icon:Icon,gradient,ink,dark})=><Panel key={label} className={"!rounded-[24px] !border-white/80 !bg-gradient-to-br "+gradient+" "+dark+" !p-4 shadow-[0_12px_35px_rgba(30,52,34,.055)] sm:!p-5"}>
+        <div className="flex items-center justify-between gap-3"><p className="text-[10px] font-extrabold uppercase tracking-[.12em] text-stone-500 dark:text-stone-300">{label}</p><span className={"grid h-10 w-10 place-items-center rounded-2xl bg-white/85 shadow-sm "+ink+" dark:bg-black/10"}><Icon size={18}/></span></div>
+        <p className="mt-3 text-[30px] font-black leading-none tracking-tight text-[#243328] dark:text-stone-50">{value}</p>
+        <p className="mt-2 text-[10px] font-medium text-stone-500 dark:text-stone-400">{detail}</p>
+      </Panel>)}
     </section>
-    <section className="grid gap-4 xl:grid-cols-[1.15fr_.9fr]">
-      <Panel>
-        <div className="mb-5 flex items-center justify-between"><h3 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Goals in motion</h3><button onClick={() => onNavigate("goals")} className="text-[10px] font-bold text-[#648168] dark:text-[#aec9a6]">See all <ArrowRight size={12} className="ml-1 inline" /></button></div>
-        {goals.length ? <div className="space-y-5">{goals.slice(0, 4).map(goal => <div key={goal.id}><div className="mb-2 flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-xs font-bold text-stone-800 dark:text-stone-100">{goal.title}</p><p className="mt-1 text-[9px] text-stone-400">{goal.area} · {localDateLabel(goal.date)}</p></div><strong className="text-[10px] text-stone-500 dark:text-stone-400">{goal.progress || 0}%</strong></div><Progress value={goal.progress} /></div>)}</div> : <EmptyState icon={Target} title="Give your ambition a name" detail="Pick one meaningful goal. You can refine the plan as you go." action={<Button onClick={onAddGoal}><Plus size={13} /> Create a goal</Button>} />}
+    <section className="grid gap-4 xl:grid-cols-[1.12fr_.88fr]">
+      <Panel className="!rounded-[26px] !p-5 sm:!p-6">
+        <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-[9px] font-extrabold tracking-[.18em] text-[#83a76b]">KEEP MOVING FORWARD</p><h3 className="mt-1 text-base font-black tracking-tight text-[#223428] dark:text-stone-100">Goals in motion</h3></div><button onClick={()=>onNavigate("goals")} className="inline-flex items-center gap-1 rounded-full bg-[#edf4e9] px-3 py-2 text-[10px] font-extrabold text-[#50714f] transition hover:bg-[#e1edd9] dark:bg-[#2b3d2e] dark:text-[#c5dbbc]">See all <ArrowRight size={12}/></button></div>
+        {goals.length ? <div className="space-y-5">{goals.slice(0,4).map(goal=><div key={goal.id} className="rounded-2xl border border-[#edf1eb] bg-[#fbfcfa] p-4 dark:border-[#344137] dark:bg-[#17221a]"><div className="mb-3 flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-xs font-extrabold text-[#26372a] dark:text-stone-100">{goal.title}</p><p className="mt-1 text-[9px] font-semibold text-stone-400">{goal.area} · {localDateLabel(goal.date)}</p></div><strong className="shrink-0 rounded-lg bg-white px-2 py-1 text-[10px] font-black text-[#4d7650] shadow-sm dark:bg-[#263629] dark:text-[#c5dabb]">{goal.progress||0}%</strong></div><Progress value={goal.progress}/></div>)}</div> : <EmptyState icon={Target} title="Give your ambition a name" detail="Pick one meaningful goal. You can refine the plan as you go." action={<Button onClick={onAddGoal}><Plus size={13}/> Create a goal</Button>}/>}
       </Panel>
-      <Panel>
-        <div className="mb-4 flex items-center justify-between"><h3 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Today's actions</h3><button onClick={() => onNavigate("today")} className="text-[10px] font-bold text-[#648168] dark:text-[#aec9a6]">Open list <ArrowRight size={12} className="ml-1 inline" /></button></div>
-        {todayTasks.length ? todayTasks.slice(0, 5).map(task => <TaskRow key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask} />) : <EmptyState icon={ListChecks} title="Start with one small action" detail="A short task is easier to begin than a perfect plan." />}
-        <form onSubmit={event => { event.preventDefault(); if (quickTask.trim()) { onAddTask(quickTask); setQuickTask(""); } }} className="mt-3 flex gap-2">
-          <input className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-[#fafbf9] px-3 py-2.5 text-xs outline-none placeholder:text-stone-400 focus:border-[#91aa8b] dark:border-[#39483b] dark:bg-[#17221a] dark:text-stone-100" value={quickTask} onChange={event => setQuickTask(event.target.value)} placeholder="What matters today?" maxLength={180} required />
-          <button aria-label="Add task" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#426b4b] text-white hover:bg-[#34583d] dark:bg-[#a9c99f] dark:text-[#162419]"><Plus size={17} /></button>
+      <Panel className="!rounded-[26px] !p-5 sm:!p-6">
+        <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-[9px] font-extrabold tracking-[.18em] text-[#83a76b]">MAKE IT HAPPEN</p><h3 className="mt-1 text-base font-black tracking-tight text-[#223428] dark:text-stone-100">Today's actions</h3></div><button onClick={()=>onNavigate("today")} className="inline-flex items-center gap-1 rounded-full bg-[#edf4e9] px-3 py-2 text-[10px] font-extrabold text-[#50714f] transition hover:bg-[#e1edd9] dark:bg-[#2b3d2e] dark:text-[#c5dbbc]">Open list <ArrowRight size={12}/></button></div>
+        {todayTasks.length ? todayTasks.slice(0,5).map(task=><TaskRow key={task.id} task={task} onToggle={onToggleTask} onDelete={onDeleteTask}/>) : <EmptyState icon={ListChecks} title="Start with one small action" detail="A short task is easier to begin than a perfect plan."/>}
+        <form onSubmit={event=>{event.preventDefault();if(quickTask.trim()){onAddTask(quickTask);setQuickTask("");}}} className="mt-4 flex gap-2 rounded-2xl border border-[#e7eee4] bg-[#f7faf5] p-2 dark:border-[#344137] dark:bg-[#17221a]">
+          <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-xs text-stone-800 outline-none placeholder:text-stone-400 dark:text-stone-100" value={quickTask} onChange={event=>setQuickTask(event.target.value)} placeholder="Add a quick action…" maxLength={180} required/>
+          <button aria-label="Add task" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#203f2d] text-[#d7f36b] shadow-sm transition hover:bg-[#2b5a3d]"><Plus size={17}/></button>
         </form>
       </Panel>
     </section>
   </>;
 }
+
 function GoalsPage({ goals, onCreate, onEdit, onDelete, onProgress }) {
   const [filter, setFilter] = useState("All");
   const filtered = goals.filter(goal => filter === "All" || goal.area === filter);
@@ -1067,12 +1135,21 @@ export default function App() {
   function saveNote(note){if(!requireTracking())return;updateCollection("notes",items=>[stamp({...note,id:uid()}),...items]);setNoteModal(false);notify("Note saved.");}
   function deleteNote(id){if(!requireTracking())return;if(!window.confirm("Delete this note?"))return;updateCollection("notes",items=>items.map(item=>item.id===id?{...item,updatedAt:Date.now(),deletedAt:Date.now()}:item));}
   function startChallenge(){if(!requireTracking())return;
-    if(data.challenge.startedAt&&!window.confirm("Start a fresh 35-day journey? Your previous workspace check-ins will be replaced."))return;
-    setData(previous=>({...previous,challenge:{startedAt:TODAY(),checkedDays:[],updatedAt:Date.now()}}));notify("Your 35-day journey has started. Day 1 begins now.");
+    const currentStats=getChallengeStats(data.challenge,TODAY());
+    if(currentStats.started&&!window.confirm("Start a fresh 35-check-in journey? Your previous challenge progress will be replaced."))return;
+    setData(previous=>({...previous,challenge:createChallenge(TODAY())}));
+    notify("Your 35-check-in journey has started. Your first check-in is ready.");
   }
   function checkinChallenge(){if(!requireTracking())return;
-    setData(previous=>({...previous,challenge:{...previous.challenge,checkedDays:[...new Set([...(previous.challenge.checkedDays||[]),TODAY()])],updatedAt:Date.now()}}));
-    notify("You showed up today. That counts.");
+    const result=recordDailyCheckin(data.challenge,TODAY());
+    if(!result.added){
+      if(result.reason==="not-started")notify("Start your 35-check-in journey before checking in.");
+      else if(result.reason==="finished")notify("You've completed all 35 check-ins. Start a new journey when you're ready.");
+      else notify("Today's check-in is already complete. Come back tomorrow for the next one.");
+      return;
+    }
+    setData(previous=>({...previous,challenge:recordDailyCheckin(previous.challenge,TODAY()).challenge}));
+    notify("Check-in saved. One more promise kept.");
   }
 
   async function handleAuthSuccess(user){
@@ -1217,12 +1294,12 @@ export default function App() {
   const renderedHabits=visible(data.habits);
   const renderedNotes=visible(data.notes);
 
-  return <div className="min-h-screen bg-[#f4f7f1] text-stone-900 dark:bg-[#172019] dark:text-stone-100">
+  return <div className="min-h-screen bg-[radial-gradient(ellipse_at_90%_0%,rgba(213,235,187,.28),transparent_36%),linear-gradient(145deg,#f7f9f5_0%,#f1f5f0_55%,#f5f6f9_100%)] text-stone-900 dark:bg-[radial-gradient(ellipse_at_90%_0%,rgba(75,111,78,.15),transparent_36%),linear-gradient(145deg,#172019_0%,#172019_55%,#1b2020_100%)] dark:text-stone-100">
     <Sidebar view={view} account={account} onNavigate={navigate} onAccount={()=>setAccountOpen(true)} />
-    <div className="min-h-screen lg:pl-[252px]">
+    <div className="min-h-screen lg:pl-[264px]">
       <Topbar view={view} account={account} syncStatus={syncStatus} onAccount={()=>setAccountOpen(true)} theme={theme} onTheme={()=>setTheme(current=>current==="dark"?"light":"dark")} onMenu={()=>setMobileMenu(value=>!value)} />
-      {mobileMenu&&<div className="fixed inset-0 z-40 bg-[#101710]/45 lg:hidden" onClick={()=>setMobileMenu(false)}><aside className="h-full w-[min(82vw,290px)] bg-white p-5 dark:bg-[#1c281f]" onClick={event=>event.stopPropagation()}><div className="mb-7 flex items-center justify-between"><strong className="text-lg font-extrabold">LifeOS</strong><button onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>{[...MAIN_NAV,...(isAdmin?[{id:"admin",label:"Admin requests",icon:Users}]:[])].map(({id,label,icon:Icon})=><button key={id} onClick={()=>navigate(id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs font-bold text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-[#29392c]"><Icon size={17}/>{label}</button>)}<button onClick={()=>{setMobileMenu(false);setAccountOpen(true);}} className="mt-4 flex w-full items-center gap-3 border-t border-stone-100 px-3 pt-4 text-left text-xs font-bold dark:border-[#344137]"><UserRound size={17}/> Account / LifeOS ID</button></aside></div>}
-      <main className="mx-auto max-w-[1320px] px-4 pb-28 pt-7 sm:px-7 sm:pt-9 lg:px-10 lg:pb-12">
+      {mobileMenu&&<div className="fixed inset-0 z-40 bg-[#101710]/45 lg:hidden" onClick={()=>setMobileMenu(false)}><aside className="h-full w-[min(82vw,290px)] bg-[#14251c] p-5 text-white shadow-2xl" onClick={event=>event.stopPropagation()}><div className="mb-7 flex items-center justify-between"><strong className="text-lg font-extrabold text-white">LifeOS<span className="text-[#d7f36b]">.</span></strong><button onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>{[...MAIN_NAV,...(isAdmin?[{id:"admin",label:"Admin requests",icon:Users}]:[])].map(({id,label,icon:Icon})=><button key={id} onClick={()=>navigate(id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs font-bold text-[#b7c8ba] hover:bg-white/10 hover:text-white"><Icon size={17}/>{label}</button>)}<button onClick={()=>{setMobileMenu(false);setAccountOpen(true);}} className="mt-4 flex w-full items-center gap-3 border-t border-white/10 px-3 pt-4 text-left text-xs font-bold text-white"><UserRound size={17}/> Account / LifeOS ID</button></aside></div>}
+      <main className="mx-auto max-w-[1440px] px-4 pb-28 pt-6 sm:px-7 sm:pt-8 lg:px-10 lg:pb-12">
         {account?.status==="pending"&&<div className="mb-5 flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-2.5"><Clock3 size={15} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300"/><p className="text-[11px] leading-5 text-amber-800 dark:text-amber-200"><strong>ID {account.publicId} is awaiting admin approval.</strong> Your work is saving locally; cloud sync activates after approval.</p></div><button onClick={refreshAccount} className="self-start text-[10px] font-extrabold text-amber-800 underline dark:text-amber-200">Check status</button></div>}
         {!isPremium&&canTrack&&<div className="mb-5 flex flex-col gap-2 rounded-2xl border border-[#d8e5ce] bg-[#f0f6e9] px-4 py-3 dark:border-[#4a6244] dark:bg-[#29392b] sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-2.5"><Sparkles size={15} className="mt-0.5 shrink-0 text-[#5e805c] dark:text-[#bdd3b4]"/><p className="text-[11px] leading-5 text-[#405d42] dark:text-[#d4e2ce]"><strong>{trialDaysLeft} days left in your free 5-day trial.</strong> Your progress stays saved. Premium keeps tracking active and unlocks custom alerts.</p></div><button onClick={()=>setUpgradeOpen(true)} className="self-start text-[10px] font-extrabold text-[#426b4b] underline dark:text-[#c8dfbf]">Explore Premium</button></div>}
         {account?.status==="rejected"&&<div className="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">Your LifeOS ID request was declined. Your local workspace is still available on this device.</div>}
