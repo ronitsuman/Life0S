@@ -3,14 +3,15 @@
 ## Plan and access rules
 
 ### Guest / no sign-in
-- The five-day local trial starts on first use in a browser.
+- The five-day local trial starts on first use in a browser. Clearing browser storage can reset this guest-only timer.
 - Workspace changes save to a guest-specific local storage key.
 - The guest can use goals, daily actions, habits, notes and the 35-check-in journey during the trial.
 - After five days, the workspace is read-only; data can still be viewed and exported.
 - Guest trial expiry is stored locally. Clearing browser/site storage can reset it, so it is not a tamper-proof commercial entitlement.
 
-### Signed-in, approved free account
-- Admin approval starts a server-controlled five-day trial.
+### Signed-in free account
+- Registration starts a server-controlled five-day trial immediately, including while the LifeOS ID is waiting for admin approval.
+- Admin approval enables cloud access; it does not restart or extend the five-day timer.
 - Local activity may be merged into the account workspace after the user confirms.
 - Workspace writes and sync require an active trial or Premium subscription.
 - After trial expiry, GET access remains available but POST workspace sync is rejected with SUBSCRIPTION_REQUIRED. The user's data is not automatically deleted.
