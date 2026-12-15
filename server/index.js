@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import helmet from "helmet";
 import session from "express-session";
 import MongoStore from "connect-mongo";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import {sameOriginMutation} from "./middleware/security.js";
 import authRoutes from "./routes/auth.js";
 import workspaceRoutes from "./routes/workspace.js";
