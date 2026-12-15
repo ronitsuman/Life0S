@@ -158,18 +158,18 @@ function Field({ label, children, hint }) {
 const inputClass = "w-full rounded-xl border border-stone-200 bg-[#fbfcfa] px-3.5 py-3 text-xs text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-[#91aa8b] focus:bg-white dark:border-[#344137] dark:bg-[#17221a] dark:text-stone-100 dark:focus:border-[#829f81] dark:focus:bg-[#202d22]";
 function Button({ children, variant = "secondary", className = "", ...props }) {
   const styles = {
-    primary: "bg-[#426b4b] text-white shadow-sm hover:bg-[#34583d] dark:bg-[#a9c99f] dark:text-[#162419] dark:hover:bg-[#bdd7b5]",
-    secondary: "border border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200 dark:hover:bg-[#2a392d]",
+    primary: "bg-gradient-to-r from-[#244b34] via-[#315f40] to-[#42764d] text-white shadow-[0_8px_20px_rgba(39,91,53,.18)] hover:-translate-y-0.5 hover:shadow-[0_12px_26px_rgba(39,91,53,.22)] dark:from-[#a6cc91] dark:to-[#d0e78d] dark:text-[#17251a] dark:hover:from-[#b9d9a6] dark:hover:to-[#e0f09f]",
+    secondary: "border border-[#e1e9df] bg-white text-[#405746] shadow-sm hover:-translate-y-0.5 hover:border-[#bfd2b9] hover:shadow-md dark:border-[#39483b] dark:bg-[#202c22] dark:text-stone-200 dark:hover:bg-[#2a392d]",
     ghost: "text-stone-500 hover:bg-stone-100 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-[#2a392d] dark:hover:text-stone-100",
-    danger: "bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300"
+    danger: "border border-rose-100 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/30 dark:bg-rose-950/50 dark:text-rose-300"
   };
-  return <button className={"inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 " + styles[variant] + " " + className} {...props}>{children}</button>;
+  return <button className={"inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-extrabold transition-all duration-200 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 " + styles[variant] + " " + className} {...props}>{children}</button>;
 }
 function Heading({ eyebrow, title, description, action }) {
-  return <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  return <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div>
-      <p className="mb-2 text-[9px] font-extrabold uppercase tracking-[.22em] text-[#69876a] dark:text-[#aec9a6]">{eyebrow}</p>
-      <h1 className="text-[28px] font-extrabold leading-tight tracking-[-.055em] text-[#202a21] dark:text-stone-50 sm:text-[34px]">{title}</h1>
+      <p className="mb-2 inline-flex rounded-full bg-[#eaf3e5] px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[.18em] text-[#5e805c] dark:bg-[#2b3d2e] dark:text-[#b9d1b1]">{eyebrow}</p>
+      <h1 className="text-[30px] font-black leading-[1.08] tracking-[-.055em] text-[#1e3023] dark:text-stone-50 sm:text-[38px]">{title}</h1>
       <p className="mt-2 max-w-xl text-xs leading-6 text-stone-500 dark:text-stone-400 sm:text-sm">{description}</p>
     </div>
     {action}
@@ -177,16 +177,16 @@ function Heading({ eyebrow, title, description, action }) {
 }
 function Progress({ value = 0, className = "" }) {
   const safe = Math.max(0, Math.min(100, Number(value) || 0));
-  return <div className={"h-1.5 overflow-hidden rounded-full bg-stone-100 dark:bg-[#344137] " + className}><div className="h-full rounded-full bg-gradient-to-r from-[#6d946d] to-[#a2be8e] transition-all duration-500" style={{ width: safe + "%" }} /></div>;
+  return <div className={"h-2 overflow-hidden rounded-full bg-[#eaf0e7] dark:bg-[#344137] " + className}><div className="h-full rounded-full bg-gradient-to-r from-[#376748] via-[#83ac55] to-[#c6e66c] shadow-[0_0_12px_rgba(132,174,83,.18)] transition-all duration-700" style={{ width: safe + "%" }} /></div>;
 }
 function Panel({ children, className = "" }) {
-  return <section className={"rounded-[20px] border border-stone-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(36,52,37,.035)] dark:border-[#344137] dark:bg-[#1d2a20] sm:p-5 " + className}>{children}</section>;
+  return <section className={"rounded-[25px] border border-white/90 bg-white/95 p-4 shadow-[0_16px_45px_rgba(27,51,32,.055)] ring-1 ring-[#e8eee6]/80 backdrop-blur-xl dark:border-[#344137] dark:bg-[#1d2a20]/95 dark:ring-0 sm:p-5 " + className}>{children}</section>;
 }
 function EmptyState({ icon: Icon = Sparkles, title, detail, action }) {
-  return <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed border-stone-200 bg-[#fafbf9] px-5 py-8 text-center dark:border-[#3b4a3d] dark:bg-[#17221a]">
-    <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-[#eaf1e7] text-[#557b59] dark:bg-[#2c3d2e] dark:text-[#b8d2b0]"><Icon size={18} /></span>
-    <h3 className="text-xs font-bold text-stone-800 dark:text-stone-100">{title}</h3>
-    <p className="mt-1 max-w-xs text-[11px] leading-5 text-stone-400">{detail}</p>
+  return <div className="flex min-h-44 flex-col items-center justify-center rounded-[22px] border border-dashed border-[#dce7d8] bg-gradient-to-br from-[#fafcf8] to-[#f2f7ef] px-5 py-8 text-center dark:border-[#3b4a3d] dark:from-[#1c2a1f] dark:to-[#17221a]">
+    <span className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[#e4f0dc] to-[#d3e8c6] text-[#4b7952] shadow-sm dark:from-[#2c3d2e] dark:to-[#344d37] dark:text-[#c1dab8]"><Icon size={20} /></span>
+    <h3 className="text-sm font-extrabold text-[#293b2d] dark:text-stone-100">{title}</h3>
+    <p className="mt-1 max-w-xs text-[11px] leading-5 text-stone-500 dark:text-stone-400">{detail}</p>
     {action && <div className="mt-4">{action}</div>}
   </div>;
 }
