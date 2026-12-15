@@ -812,7 +812,7 @@ function ReminderPopup({ reminder, onClose }) {
   </AppModal>;
 }
 
-function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onEnableLocalNotifications, onDisablePush, onTestNotifications, pushEnabled, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear, isPremium, canTrack, trialDaysLeft, onUpgrade, onSaveReminders }) {
+function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminders, onEnablePush, onEnableLocalNotifications, onDisablePush, onTestNotifications, pushEnabled, pushServerConfigured, onSync, syncStatus, lastSync, onInstall, onLogout, onRefreshAccount, onUpdatePreferences, onExport, onImport, onClear, isPremium, canTrack, trialDaysLeft, onUpgrade, onSaveReminders }) {
   const preferences = account?.preferences || {};
   const remindersOn = account?.status === "approved" ? preferences.hourlyReminders !== false : localReminders.enabled;
   const [pushBusy,setPushBusy]=useState(false);
@@ -858,8 +858,8 @@ function SettingsPage({ account, theme, onTheme, localReminders, onLocalReminder
         <div className="flex flex-col gap-3 rounded-xl bg-[#f0f4ed] p-4 dark:bg-[#29392c] sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs font-bold text-stone-800 dark:text-stone-100">Gentle hourly reset</p>
-            <p className="mt-1 text-[10px] leading-5 text-stone-500 dark:text-stone-400">The free reminder runs at the start of each hour from 09:00 to 21:00. Custom Premium reminders follow the schedule you create.</p>
-            <p className="mt-2 text-[9px] font-bold text-stone-500 dark:text-stone-400">Device permission: <span className={notificationPermission==="granted"?"text-emerald-700 dark:text-emerald-300":notificationPermission==="denied"?"text-rose-600 dark:text-rose-300":"text-amber-700 dark:text-amber-300"}>{notificationPermission}</span> · Background push: {account?.status==="approved"?(pushEnabled?"connected":"not connected"):"requires account approval"}</p>
+            <p className="mt-1 text-[10px] leading-5 text-stone-500 dark:text-stone-400">The standard reminder runs at the start of each hour from 09:00 to 21:00. Custom Premium reminders follow the schedule you create.</p>
+            <p className="mt-2 text-[9px] font-bold text-stone-500 dark:text-stone-400">Device permission: <span className={notificationPermission==="granted"?"text-emerald-700 dark:text-emerald-300":notificationPermission==="denied"?"text-rose-600 dark:text-rose-300":"text-amber-700 dark:text-amber-300"}>{notificationPermission}</span> · Background push: {account?.status==="approved"?(pushEnabled?"connected":pushServerConfigured?"not connected":"server keys missing"):"requires account approval"}</p>
           </div>
           <button onClick={toggleReminders} disabled={!canTrack} className={"relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-40 "+(remindersOn?"bg-[#517a55]":"bg-stone-300 dark:bg-[#4b574c]")} aria-label="Toggle hourly reminders"><span className={"absolute top-1 h-4 w-4 rounded-full bg-white transition "+(remindersOn?"left-6":"left-1")}/></button>
         </div>
@@ -952,6 +952,7 @@ export default function App() {
   const [adminLoading,setAdminLoading] = useState(false);
   const [adminError,setAdminError] = useState("");
   const [pushEnabled,setPushEnabled] = useState(false);
+  const [pushServerConfigured,setPushServerConfigured] = useState(false);
   const [upgradeOpen,setUpgradeOpen] = useState(false);
   const [activeReminder,setActiveReminder] = useState(null);
   const [trialNow,setTrialNow] = useState(Date.now());
@@ -1016,6 +1017,7 @@ export default function App() {
     let cancelled=false;
     if(!isApproved){
       setPushEnabled(false);
+      setPushServerConfigured(false);
       return()=>{cancelled=true;};
     }
     (async()=>{
@@ -1027,9 +1029,15 @@ export default function App() {
         const registration=await navigator.serviceWorker.ready;
         const subscription=await registration.pushManager.getSubscription();
         const status=await apiRequest("/api/push/status");
-        if(!cancelled)setPushEnabled(Boolean(subscription&&status.deviceSubscriptions>0));
+        if(!cancelled){
+          setPushServerConfigured(Boolean(status.pushConfigured));
+          setPushEnabled(Boolean(subscription&&status.deviceSubscriptions>0&&Notification.permission==="granted"));
+        }
       }catch{
-        if(!cancelled)setPushEnabled(false);
+        if(!cancelled){
+          setPushEnabled(false);
+          setPushServerConfigured(false);
+        }
       }
     })();
     return()=>{cancelled=true;};
@@ -1460,7 +1468,7 @@ export default function App() {
         {view==="goals"&&<GoalsPage goals={renderedGoals} onCreate={()=>setGoalModal({})} onEdit={goal=>setGoalModal({...goal})} onDelete={deleteGoal} onProgress={progressGoal}/>}
         {view==="today"&&<TodayPage tasks={renderedTasks} habits={renderedHabits} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} onAddHabit={addHabit} onToggleHabit={toggleHabit} onDeleteHabit={deleteHabit}/>}
         {view==="notes"&&<NotesPage notes={renderedNotes} onCreate={()=>setNoteModal(true)} onDelete={deleteNote}/>}
-        {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onEnableLocalNotifications={enableLocalNotifications} onDisablePush={disablePush} onTestNotifications={testNotifications} pushEnabled={pushEnabled} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences} onExport={exportBackup} onImport={()=>document.getElementById("lifeos-import")?.click()} onClear={clearLocalData} isPremium={isPremium} canTrack={canTrack} trialDaysLeft={trialDaysLeft} onUpgrade={()=>setUpgradeOpen(true)} onSaveReminders={savePremiumReminders}/>}
+        {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onEnableLocalNotifications={enableLocalNotifications} onDisablePush={disablePush} onTestNotifications={testNotifications} pushEnabled={pushEnabled} pushServerConfigured={pushServerConfigured} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences} onExport={exportBackup} onImport={()=>document.getElementById("lifeos-import")?.click()} onClear={clearLocalData} isPremium={isPremium} canTrack={canTrack} trialDaysLeft={trialDaysLeft} onUpgrade={()=>setUpgradeOpen(true)} onSaveReminders={savePremiumReminders}/>}
         {view==="admin"&&isAdmin&&<AdminPage requests={adminRequests} accounts={adminAccounts} loading={adminLoading} error={adminError} onRefresh={loadAdminRequests} onDecision={decideRequest} onPlanChange={changeAccountPlan}/>}
         {view==="admin"&&!isAdmin&&<EmptyState icon={ShieldCheck} title="Admin access only" detail="This section is available only to the single configured LifeOS administrator."/>}
         <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-4 text-[9px] text-stone-400 dark:border-[#303b31]"><span>LifeOS · One day at a time</span><span>{isApproved?"Private cloud account":"Local-first workspace"} · Your data, your pace</span></div>
