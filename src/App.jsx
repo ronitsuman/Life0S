@@ -263,8 +263,12 @@ function Sidebar({ view, account, onNavigate, onAccount }) {
   </aside>;
 }
 function MobileNav({ view, account, onNavigate }) {
-  const items = [...MAIN_NAV.filter(item => item.id !== "settings"), { id: "settings", short: "More", icon: Bell }];
-  return <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white/95 px-2 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c281f]/95 lg:hidden">
+  const items = [
+    ...MAIN_NAV.filter(item => item.id !== "settings"),
+    ...(account?.role === "admin" ? [{ id: "admin", short: "Admin", icon: ShieldCheck }] : []),
+    { id: "settings", short: "More", icon: Bell }
+  ];
+  return <nav className={"safe-bottom fixed inset-x-0 bottom-0 z-30 grid border-t border-stone-200 bg-white/95 px-2 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c281f]/95 lg:hidden "+(items.length===6?"grid-cols-6":"grid-cols-5")}>
     {items.map(({ id, short, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={"flex flex-col items-center gap-1 rounded-xl py-1.5 text-[9px] font-bold " + (view === id ? "text-[#426b4b] dark:text-[#b9d3b0]" : "text-stone-400")}>
       <Icon size={19} strokeWidth={view === id ? 2.4 : 1.7} /><span>{short}</span>
     </button>)}
@@ -472,29 +476,56 @@ function NoteDialog({ onSave, onClose }) {
   </AppModal>;
 }
 function AdminPage({ requests, accounts, loading, error, onRefresh, onDecision, onPlanChange }) {
+  const [durationDays,setDurationDays] = useState({});
+  const remainingDays = expiry => expiry ? Math.max(0,Math.ceil((new Date(expiry).getTime()-Date.now())/86400000)) : null;
   return <>
-    <Heading eyebrow="SINGLE-ADMIN CONTROL" title="ID approval inbox" description="Approve access requests and manage Premium access after you verify payment." action={<Button onClick={onRefresh}><RefreshCw size={13}/> Refresh</Button>} />
-    <div className="mb-4 grid gap-3 sm:grid-cols-3"><Panel><p className="text-[10px] text-stone-400">Pending requests</p><p className="mt-2 text-2xl font-extrabold text-stone-900 dark:text-white">{requests.length}</p></Panel><Panel><p className="text-[10px] text-stone-400">Approved IDs</p><p className="mt-2 text-2xl font-extrabold text-stone-900 dark:text-white">{accounts.length}</p></Panel><Panel><p className="text-[10px] text-stone-400">Access control</p><p className="mt-2 inline-flex items-center gap-2 text-xs font-extrabold text-emerald-700 dark:text-emerald-300"><ShieldCheck size={15}/> One admin only</p></Panel></div>
+    <Heading eyebrow="SINGLE-ADMIN CONTROL" title="Admin control centre" description="Approve LifeOS IDs, activate or extend Premium, and cancel subscriptions. Verify payments separately before granting paid access." action={<Button onClick={onRefresh}><RefreshCw size={13}/> Refresh</Button>} />
+    <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <Panel><p className="text-[10px] text-stone-400">Pending requests</p><p className="mt-2 text-2xl font-extrabold text-stone-900 dark:text-white">{requests.length}</p></Panel>
+      <Panel><p className="text-[10px] text-stone-400">Approved IDs</p><p className="mt-2 text-2xl font-extrabold text-stone-900 dark:text-white">{accounts.length}</p></Panel>
+      <Panel><p className="text-[10px] text-stone-400">Active Premium</p><p className="mt-2 text-2xl font-extrabold text-stone-900 dark:text-white">{accounts.filter(user=>user.plan==="premium"&&user.subscriptionStatus==="active"&&(!user.subscriptionExpiresAt||new Date(user.subscriptionExpiresAt)>new Date())).length}</p></Panel>
+    </div>
     <Panel className="mb-4">
       <div className="mb-4 flex items-center justify-between"><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">New ID requests</h2><span className="text-[10px] text-stone-400">Oldest first</span></div>
       {error && <p className="mb-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
       {loading ? <p className="py-8 text-center text-xs text-stone-400">Loading requests…</p> :
         requests.length ? <div className="space-y-3">{requests.map(request => <article key={request.id} className="rounded-2xl border border-stone-100 p-4 dark:border-[#344137]">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-stone-900 dark:text-stone-100">{request.publicId}</strong><StatusPill kind="pending">Pending</StatusPill></div><p className="mt-1 text-xs font-semibold text-stone-700 dark:text-stone-300">{request.name}</p><p className="mt-1 break-all text-[10px] text-stone-400">{request.email}</p>{request.requestedHandle && <p className="mt-1 text-[10px] text-stone-400">Preferred ID: {request.requestedHandle}</p>}</div>
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm text-stone-900 dark:text-stone-100">{request.publicId}</strong><StatusPill kind="pending">Pending</StatusPill></div><p className="mt-1 text-xs font-semibold text-stone-700 dark:text-stone-300">{request.name}</p><p className="mt-1 break-all text-[10px] text-stone-400">{request.email}</p>{request.requestedHandle && <p className="mt-1 text-[10px] text-stone-400">Preferred ID: {request.requestedHandle}</p>}<p className="mt-1 text-[9px] text-stone-400">Free access ends: {request.trialEndsAt?new Date(request.trialEndsAt).toLocaleDateString("en-IN"):"Not set"}</p></div>
             <div className="flex shrink-0 gap-2"><Button variant="danger" onClick={()=>onDecision(request.id,"rejected")}>Reject</Button><Button variant="primary" onClick={()=>onDecision(request.id,"approved")}><Check size={13}/> Approve ID</Button></div>
           </div>
-        </article>)}</div> : <EmptyState icon={Users} title="No pending requests" detail="New account requests will appear here. Approved users can then sync only their own workspace." />}
+        </article>)}</div> : <EmptyState icon={Users} title="No pending requests" detail="New account requests will appear here. Approve an ID to enable its cloud workspace." />}
     </Panel>
     <Panel>
-      <div className="mb-4"><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Plan management</h2><p className="mt-1 text-[10px] leading-5 text-stone-400">Activate Premium only after you verify the payment through your chosen payment channel. This admin control does not collect payment.</p></div>
-      {accounts.length ? <div className="space-y-2">{accounts.map(user=><article key={user.id} className="flex flex-col gap-3 rounded-xl border border-stone-100 p-3 dark:border-[#344137] sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="text-xs text-stone-800 dark:text-stone-100">{user.publicId}</strong><StatusPill kind={user.plan==="premium"?"cloud":"local"}>{user.plan||"free"}</StatusPill></div><p className="mt-1 text-[10px] text-stone-500 dark:text-stone-400">{user.name} · {user.email}</p><p className="mt-1 text-[9px] text-stone-400">{user.subscriptionExpiresAt?"Premium expiry: "+new Date(user.subscriptionExpiresAt).toLocaleDateString("en-IN"):user.trialEndsAt?"Trial ends: "+new Date(user.trialEndsAt).toLocaleDateString("en-IN"):"No active expiry"}</p></div>
-        <div className="flex shrink-0 flex-wrap gap-2"><Button variant="primary" onClick={()=>onPlanChange(user,"premium")}>Grant 30-day Premium</Button>{user.plan==="premium"&&<Button variant="danger" onClick={()=>onPlanChange(user,"free")}>Set Free</Button>}</div>
-      </article>)}</div> : <EmptyState icon={Users} title="No approved accounts yet" detail="Approved accounts will appear here for plan management."/>}
+      <div className="mb-4"><h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">Subscription management</h2><p className="mt-1 text-[10px] leading-5 text-stone-400">Set the number of days to grant. If Premium is already active, the new days are added after the current expiry. Cancellation removes Premium immediately.</p></div>
+      {accounts.length ? <div className="space-y-3">{accounts.map(user=>{
+        const expiry=user.subscriptionExpiresAt;
+        const premiumActive=user.plan==="premium"&&user.subscriptionStatus==="active"&&(!expiry||new Date(expiry)>new Date());
+        const premiumDays=remainingDays(expiry);
+        const trialDays=remainingDays(user.trialEndsAt);
+        const dayValue=durationDays[user.id]??"30";
+        return <article key={user.id} className="rounded-2xl border border-stone-100 p-4 dark:border-[#344137]">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2"><strong className="text-xs text-stone-800 dark:text-stone-100">{user.publicId}</strong><StatusPill kind={premiumActive?"cloud":"local"}>{premiumActive?"Premium active":"Free plan"}</StatusPill>{user.subscriptionStatus==="cancelled"&&<StatusPill kind="danger">Cancelled</StatusPill>}</div>
+              <p className="mt-1 text-[10px] text-stone-500 dark:text-stone-400">{user.name} · {user.email}</p>
+              {premiumActive
+                ? <p className="mt-2 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">{expiry?premiumDays+" days remaining · Expires "+new Date(expiry).toLocaleDateString("en-IN"):"Active · No expiry set"}</p>
+                : <p className="mt-2 text-[10px] text-stone-400">{user.subscriptionStatus==="cancelled"?"Premium cancelled":user.plan==="premium"?"Premium expired"+(expiry?" on "+new Date(expiry).toLocaleDateString("en-IN"):""):"Free trial: "+(trialDays>0?trialDays+" days left": "ended")}</p>}
+              {user.trialStartedAt&&<p className="mt-1 text-[9px] text-stone-400">Trial started: {new Date(user.trialStartedAt).toLocaleDateString("en-IN")} · Trial expiry: {new Date(user.trialEndsAt).toLocaleDateString("en-IN")}</p>}
+            </div>
+            <div className="grid grid-cols-[105px_1fr] items-end gap-2 lg:w-[310px]">
+              <Field label="Premium days"><input className={inputClass} type="number" min="1" max="3650" step="1" value={dayValue} onChange={event=>setDurationDays(previous=>({...previous,[user.id]:event.target.value}))}/></Field>
+              <Button variant="primary" onClick={()=>onPlanChange(user,"premium",Number(dayValue))} disabled={!Number.isInteger(Number(dayValue))||Number(dayValue)<1||Number(dayValue)>3650}>{premiumActive?"Extend Premium":"Activate Premium"}</Button>
+              {premiumActive&&<Button className="col-span-2" variant="danger" onClick={()=>onPlanChange(user,"free")}>Cancel Premium immediately</Button>}
+            </div>
+          </div>
+        </article>;
+      })}</div> : <EmptyState icon={Users} title="No approved accounts yet" detail="Approved accounts will appear here for subscription management."/>}
     </Panel>
   </>;
 }
+
 const WEEKDAYS = [
   { label: "S", name: "Sun", value: 0 },
   { label: "M", name: "Mon", value: 1 },
@@ -1090,14 +1121,15 @@ export default function App() {
       notify("ID "+label+"d successfully.");await loadAdminRequests();
     }catch(error){notify(error.message);}
   }
-  async function changeAccountPlan(user,plan){
-    const label=plan==="premium"?"grant 30-day Premium to":"remove Premium from";
-    if(!window.confirm("Are you sure you want to "+label+" "+user.publicId+"? Only do this after verifying payment."))return;
+  async function changeAccountPlan(user,plan,durationDays=30){
+    const label=plan==="premium"
+      ? "activate / extend Premium for "+durationDays+" days on"
+      : "cancel Premium immediately for";
+    if(!window.confirm("Are you sure you want to "+label+" "+user.publicId+"? Verify payment before granting paid access."))return;
     try{
-      const expiresAt=plan==="premium"?new Date(Date.now()+30*24*60*60*1000).toISOString():undefined;
-      const body=plan==="premium"?{plan,expiresAt}:{plan};
-      await apiRequest("/api/admin/accounts/"+encodeURIComponent(user.id)+"/subscription",{method:"PATCH",body});
-      notify("Account plan updated.");
+      const body=plan==="premium"?{plan,durationDays}:{plan};
+      const response=await apiRequest("/api/admin/accounts/"+encodeURIComponent(user.id)+"/subscription",{method:"PATCH",body});
+      notify(response.message||"Account subscription updated.");
       await loadAdminRequests();
     }catch(error){notify(error.message);}
   }
