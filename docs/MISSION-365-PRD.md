@@ -132,6 +132,17 @@ Data must persist across reloads. Prefer authenticated backend sync for cross-de
 Non-negotiable: no fabricated history, no guaranteed income claims, no revenue/profit confusion, no forced blocking intro, and no requirement that the user invent the daily plan.
 
 
+## 11. Daily, weekly, monthly and yearly progress reports
+
+- Add a Reports view with Day, Week, Month and Year-to-date scopes. Default to the current week and recalculate automatically from saved records.
+- Show habit check-ins, consistency percentage, active days, water logged, expenses, achievements, reflection notes, skill-level changes and savings where the selected period supports an accurate total.
+- Provide a chronological activity timeline with date, checked habits, note, achievement, skill change, expenses and water intake. Each day entry links back to that day's detail screen.
+- Daily/weekly/monthly/yearly summaries must be based on real recorded data. Empty periods show zero/no record; never invent completed work or motivational streaks.
+- Skill level changes are timestamped in a history log instead of retaining only the latest level.
+- Current income values are monthly snapshots, not dated transactions. Do not attribute them to individual days or weeks; transaction-based income history remains a later finance-ledger requirement.
+- Savings are monthly snapshots. Do not show a weekly/daily savings sum; show savings only in monthly/year-to-date views, clearly labeled as recorded monthly values.
+- The report is intended to make progress visible, not to pressure the user. Missed days remain visible and do not reset or fabricate history.
+
 ## 10. Office hydration reminder
 
 - Default office window: Monday–Saturday, 12:00 PM–8:00 PM (Asia/Kolkata).
