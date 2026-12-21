@@ -63,7 +63,7 @@ async function sendToUser(user, subscriptions, reminder, key) {
   const payload = JSON.stringify({
     title: reminder.title || "LifeOS reminder",
     body: reminder.message || "Pause for a moment and choose your next meaningful step.",
-    url: "/?reminder=" + encodeURIComponent(reminder.id || "default"),
+    url: reminder.url || ("/?reminder=" + encodeURIComponent(reminder.id || "default")),
     reminderId: reminder.id || "default",
     contentType: reminder.contentType || "text",
     mediaUrl: reminder.mediaUrl || ""
@@ -123,6 +123,23 @@ export function startHourlyReminderScheduler() {
 
         const subscriptions = await PushSubscription.find({ userId: user._id }).lean();
         if (!subscriptions.length) continue;
+
+        // Mission 365 hydration reminders are admin-only and run independently
+        // of premium reminder preferences. Delivery is idempotent per user/day/time.
+        if (user.role === "admin" && clock.weekday >= 1 && clock.weekday <= 6) {
+          const waterTimes = ["12:30","13:30","14:30","15:30","16:30","17:30","18:30","19:30"];
+          const currentTime = String(clock.hour).padStart(2, "0") + ":" + String(clock.minute).padStart(2, "0");
+          if (waterTimes.includes(currentTime)) {
+            const key = "mission365-water-" + clock.date + "-" + currentTime.replace(":", "");
+            await sendToUser(user, subscriptions, {
+              id: "mission365-water-" + currentTime.replace(":", ""),
+              title: "LifeOS · Water break",
+              message: "Office hydration check-in. Tap to log how much water you actually drank.",
+              contentType: "text",
+              url: "/?water=1&waterTime=" + encodeURIComponent(currentTime)
+            }, key);
+          }
+        }
 
         if (premium) {
           for (const reminder of preferences.reminders || []) {
