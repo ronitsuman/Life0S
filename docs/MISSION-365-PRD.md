@@ -130,3 +130,15 @@ Data must persist across reloads. Prefer authenticated backend sync for cross-de
 6. Mobile QA, automated tests and deployment verification.
 
 Non-negotiable: no fabricated history, no guaranteed income claims, no revenue/profit confusion, no forced blocking intro, and no requirement that the user invent the daily plan.
+
+
+## 10. Office hydration reminder
+
+- Default office window: Monday–Saturday, 12:00 PM–8:00 PM (Asia/Kolkata).
+- Suggested daily office hydration target: 2,000 ml, treated as a flexible guide rather than a medical prescription or forced quota.
+- Reminder times: 12:30, 1:30, 2:30, 3:30, 4:30, 5:30, 6:30 and 7:30 PM.
+- Each reminder opens an in-app prompt asking whether water was consumed, with 150 ml / 250 ml / 500 ml quick-log choices, Snooze 10 minutes and Skip.
+- Dashboard shows actual logged millilitres, progress against the guide, and recent entries. Persist entries by date and include them in backup.
+- Never auto-log water when a reminder is displayed; only record an amount selected by the user.
+- Current implementation can trigger an in-app popup and a device notification while the Mission 365 page is open and visible. Reliable alerts while the PWA is backgrounded or closed require a server-side scheduled Web Push job; a browser timer alone cannot guarantee those alerts, especially on iOS.
+- Add user controls later for target, schedule, weekdays and quiet hours. Do not infer water intake from notifications.
