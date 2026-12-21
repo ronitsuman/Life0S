@@ -37,7 +37,6 @@ const MAIN_NAV = [
   { id: "goals", label: "My goals", short: "Goals", icon: Target },
   { id: "today", label: "Daily actions", short: "Today", icon: ListChecks },
   { id: "notes", label: "Notes", short: "Notes", icon: StickyNote },
-  { id: "mission365", label: "Mission 365", short: "Mission", icon: Award },
   { id: "settings", label: "Settings", short: "More", icon: Bell }
 ];
 const WEEK_THEMES = [
