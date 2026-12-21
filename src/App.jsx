@@ -1009,6 +1009,11 @@ export default function App() {
   const isApproved = account?.status === "approved";
   const isAdmin = account?.role === "admin";
   const isPremium = isPremiumAccount(account, trialNow);
+
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("water")==="1"&&isAdmin)setView("mission365");
+  },[isAdmin]);
   const trialEnd = account?.trialEndsAt || addDays(localTrialStartedAt, FREE_TRIAL_DAYS);
   const canTrack = isPremium || Boolean(trialEnd && new Date(trialEnd).getTime() > trialNow);
   const trialDaysLeft = isPremium ? 0 : remainingTrialDays(trialEnd, trialNow);
