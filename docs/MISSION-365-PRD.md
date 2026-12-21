@@ -140,5 +140,7 @@ Non-negotiable: no fabricated history, no guaranteed income claims, no revenue/p
 - Each reminder opens an in-app prompt asking whether water was consumed, with 150 ml / 250 ml / 500 ml quick-log choices, Snooze 10 minutes and Skip.
 - Dashboard shows actual logged millilitres, progress against the guide, and recent entries. Persist entries by date and include them in backup.
 - Never auto-log water when a reminder is displayed; only record an amount selected by the user.
-- Current implementation can trigger an in-app popup and a device notification while the Mission 365 page is open and visible. Reliable alerts while the PWA is backgrounded or closed require a server-side scheduled Web Push job; a browser timer alone cannot guarantee those alerts, especially on iOS.
+- Server-side scheduler reuses the existing node-cron + Web Push infrastructure. It sends admin-only hydration pushes Monday–Saturday at the eight configured office reminder times, using the user's Asia/Kolkata timezone and idempotent per-day/per-time dispatch keys.
+- Tapping a background push opens LifeOS with a hydration deep link, routes an authenticated admin to Mission 365, and opens the water amount prompt. The amount is recorded only after the user chooses it.
+- Foreground in-app reminders remain available. Delivery still depends on valid VAPID settings, an approved/admin account, an active device push subscription, network connectivity and the hosting process running. iOS notification permission and PWA installation/settings must be enabled; do not promise delivery if the OS suppresses notifications.
 - Add user controls later for target, schedule, weekdays and quiet hours. Do not infer water intake from notifications.
