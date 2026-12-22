@@ -274,9 +274,9 @@ function MobileNav({ view, account, onNavigate }) {
     ...(account?.role === "admin" ? [{ id: "mission365", short: "Mission", icon: Award }, { id: "admin", short: "Admin", icon: ShieldCheck }] : []),
     { id: "settings", short: "More", icon: Bell }
   ];
-  return <nav className={"safe-bottom fixed inset-x-0 bottom-0 z-30 grid border-t border-stone-200 bg-white/95 px-2 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c281f]/95 lg:hidden "+(items.length>=7?"grid-cols-7":items.length===6?"grid-cols-6":"grid-cols-5")}>
-    {items.map(({ id, short, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={"flex flex-col items-center gap-1 rounded-xl py-1.5 text-[9px] font-bold " + (view === id ? "text-[#426b4b] dark:text-[#b9d3b0]" : "text-stone-400")}>
-      <Icon size={19} strokeWidth={view === id ? 2.4 : 1.7} /><span>{short}</span>
+  return <nav aria-label="Main navigation" className={"safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-flow-col auto-cols-fr border-t border-stone-200 bg-white/95 px-1.5 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c281f]/95 lg:hidden "+(items.length>=7?"grid-cols-7":items.length===6?"grid-cols-6":"grid-cols-5")}>
+    {items.map(({ id, short, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} aria-current={view === id ? "page" : undefined} className={"flex min-w-0 w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-0 py-1.5 text-[clamp(8px,2.35vw,9px)] font-bold leading-none " + (view === id ? "text-[#426b4b] dark:text-[#b9d3b0]" : "text-stone-400")}>
+      <Icon className="shrink-0" size={18} strokeWidth={view === id ? 2.4 : 1.7} /><span className="block max-w-full truncate whitespace-nowrap">{short}</span>
     </button>)}
   </nav>;
 }
