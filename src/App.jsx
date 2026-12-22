@@ -269,15 +269,37 @@ function Sidebar({ view, account, onNavigate, onAccount }) {
 }
 
 function MobileNav({ view, account, onNavigate }) {
-  const items = [
-    ...MAIN_NAV.filter(item => item.id !== "settings"),
-    ...(account?.role === "admin" ? [{ id: "mission365", short: "Mission", icon: Award }, { id: "admin", short: "Admin", icon: ShieldCheck }] : []),
-    { id: "settings", short: "More", icon: Bell }
+  const [moreOpen, setMoreOpen] = useState(false);
+  const primaryItems = MAIN_NAV.filter(item => item.id !== "settings");
+  const moreItems = [
+    { id: "settings", label: "Settings & notifications", icon: Bell },
+    ...(account?.role === "admin" ? [
+      { id: "mission365", label: "Mission 365", icon: Award },
+      { id: "admin", label: "Admin control", icon: ShieldCheck }
+    ] : [])
   ];
-  return <nav aria-label="Main navigation" className={"safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-flow-col auto-cols-fr border-t border-stone-200 bg-white/95 px-1.5 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c281f]/95 lg:hidden "+(items.length>=7?"grid-cols-7":items.length===6?"grid-cols-6":"grid-cols-5")}>
-    {items.map(({ id, short, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} aria-current={view === id ? "page" : undefined} className={"flex min-w-0 w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-0 py-1.5 text-[clamp(8px,2.35vw,9px)] font-bold leading-none " + (view === id ? "text-[#426b4b] dark:text-[#b9d3b0]" : "text-stone-400")}>
-      <Icon className="shrink-0" size={18} strokeWidth={view === id ? 2.4 : 1.7} /><span className="block max-w-full truncate whitespace-nowrap">{short}</span>
+  const moreActive = moreItems.some(item => item.id === view);
+
+  function openView(id) {
+    setMoreOpen(false);
+    onNavigate(id);
+  }
+
+  return <nav aria-label="Main navigation" className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white/95 px-1.5 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c281f]/95 lg:hidden">
+    {primaryItems.map(({ id, short, icon: Icon }) => <button key={id} onClick={() => openView(id)} aria-current={view === id ? "page" : undefined} className={"flex min-w-0 w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-xl px-0 py-1.5 text-[clamp(9px,2.6vw,11px)] font-bold leading-none " + (view === id ? "text-[#426b4b] dark:text-[#b9d3b0]" : "text-stone-400")}>
+      <Icon className="shrink-0" size={19} strokeWidth={view === id ? 2.4 : 1.7} />
+      <span className="block max-w-full truncate whitespace-nowrap">{short}</span>
     </button>)}
+    <button type="button" onClick={() => setMoreOpen(value => !value)} aria-expanded={moreOpen} aria-haspopup="menu" aria-current={moreActive ? "page" : undefined} className={"flex min-w-0 w-full flex-col items-center justify-center gap-1 rounded-xl px-0 py-1.5 text-[clamp(9px,2.6vw,11px)] font-bold leading-none " + (moreActive || moreOpen ? "text-[#426b4b] dark:text-[#b9d3b0]" : "text-stone-400")}>
+      <Menu className="shrink-0" size={19} strokeWidth={moreActive || moreOpen ? 2.4 : 1.7} />
+      <span>More</span>
+    </button>
+    {moreOpen && <div role="menu" aria-label="More navigation" className="absolute bottom-full right-2 mb-2 w-[min(260px,calc(100vw-16px))] overflow-hidden rounded-2xl border border-stone-200 bg-white p-2 shadow-[0_16px_45px_rgba(20,40,25,.18)] dark:border-[#39483b] dark:bg-[#202c22]">
+      {moreItems.map(({ id, label, icon: Icon }) => <button key={id} role="menuitem" onClick={() => openView(id)} className={"flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs font-bold transition " + (view === id ? "bg-[#edf4e9] text-[#315b3b] dark:bg-[#304332] dark:text-[#d4e8ca]" : "text-stone-600 hover:bg-stone-50 dark:text-stone-200 dark:hover:bg-[#2a392d]")}>
+        <Icon size={17} className="shrink-0" />
+        <span>{label}</span>
+      </button>)}
+    </div>}
   </nav>;
 }
 function ChallengeCard({ challenge, onStart, onCheckin }) {
@@ -397,8 +419,7 @@ function Dashboard({ data, onNavigate, onStartChallenge, onCheckin, onAddGoal, o
     <ChallengeCard challenge={data.challenge} onStart={onStartChallenge} onCheckin={onCheckin}/>
     <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
       {metrics.map(({label,value,detail,icon:Icon,gradient,ink,dark})=><Panel key={label} className={"!rounded-[24px] !border-white/80 !bg-gradient-to-br "+gradient+" "+dark+" !p-4 shadow-[0_12px_35px_rgba(30,52,34,.055)] sm:!p-5"}>
-        <div className="flex items-center justify-between gap-3"><p className="text-[10px] font-extrabold uppercase tracking-[.12em] text-stone-500 dark:text-stone-300">{label}</p><span className={"grid h-10 w-10 place-items-center rounded-2xl bg-white/85 shadow-sm "+ink+" dark:bg-black/10"}><Icon size={18}/></span></div>
-        <p className="mt-3 text-[30px] font-black leading-none tracking-tight text-[#243328] dark:text-stone-50">{value}</p>
+        <div className="flex items-center justify-between gap-3"><p className="text-[10px] font-extrabold uppercase tracking-[.12em] text-stone-500 dark:text-stone-300">{label}</p><span className={"grid h-10 w-10 place-items-center rounded-2xl bg-white/85 shadow-sm "+ink+" dark:bg-black/10"}><Icon size={18}/></span></div>        <p className="mt-3 text-[30px] font-black leading-none tracking-tight text-[#243328] dark:text-stone-50">{value}</p>
         <p className="mt-2 text-[10px] font-medium text-stone-500 dark:text-stone-400">{detail}</p>
       </Panel>)}
     </section>
@@ -797,8 +818,7 @@ function PremiumUpgradeModal({ onClose }) {
         <p className="text-[9px] font-extrabold tracking-[.15em] text-[#628264] dark:text-[#bfd4b7]">PREMIUM · ACTIVE SUBSCRIPTION</p><h4 className="mt-1 text-xl font-extrabold text-[#29452f] dark:text-white">Personalised</h4>
         <ul className="mt-3 space-y-2 text-[10px] leading-5 text-[#657d62] dark:text-[#c7d8c0]"><li>• Keep tracking while subscription is active</li><li>• Up to 20 custom reminders</li><li>• Any interval from 5 minutes to 7 days</li><li>• Text, image or video reminder content</li><li>• Phone notification, screen pop-up or both</li><li>• Custom active hours and weekdays</li></ul>
       </div>
-    </div>
-    <div className="rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">Payment checkout is not integrated yet. This comparison does not charge you. Premium activation is currently handled manually by the LifeOS administrator after payment verification. Image/video reminders currently use a public HTTPS link; direct upload is not available.</div>
+    </div>    <div className="rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">Payment checkout is not integrated yet. This comparison does not charge you. Premium activation is currently handled manually by the LifeOS administrator after payment verification. Image/video reminders currently use a public HTTPS link; direct upload is not available.</div>
     <div className="mt-4 flex justify-end"><Button variant="primary" onClick={onClose}>Close</Button></div>
   </AppModal>;
 }
@@ -1197,8 +1217,7 @@ export default function App() {
     if(auth.loading)return;
     const params=new URLSearchParams(window.location.search);
     const reminderId=params.get("reminder");
-    if(!reminderId)return;
-    const found=(account?.preferences?.reminders||[]).find(reminder=>reminder.id===reminderId);
+    if(!reminderId)return;    const found=(account?.preferences?.reminders||[]).find(reminder=>reminder.id===reminderId);
     setActiveReminder(found||{
       id:reminderId,title:"LifeOS · Hourly reset",
       message:"Ek minute pause lo. Breathe karo, hydrate karo, aur apna next meaningful step choose karo.",
