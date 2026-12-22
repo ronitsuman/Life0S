@@ -8,6 +8,7 @@ import {
   Target, Trash2, Upload, UserRound, Users, Wallet, X, Zap
 } from "lucide-react";
 import { apiRequest } from "./api.js";
+import Mission365 from "./pages/Mission365.jsx";
 import { createChallenge, getChallengeStats, mergeChallengeProgress, recordDailyCheckin } from "./utils/challenge.js";
 
 const DATA_KEY = "lifeos-local-v3";
@@ -238,7 +239,7 @@ function Topbar({ view, account, syncStatus, onAccount, onTheme, theme, onMenu }
 }
 
 function Sidebar({ view, account, onNavigate, onAccount }) {
-  const items = [...MAIN_NAV, ...(account?.role === "admin" ? [{ id: "admin", label: "Admin control", icon: ShieldCheck }] : [])];
+  const items = [...MAIN_NAV, ...(account?.role === "admin" ? [{ id: "mission365", label: "Mission 365", icon: Award }, { id: "admin", label: "Admin control", icon: ShieldCheck }] : [])];
   return <aside className="fixed inset-y-0 left-0 z-20 hidden w-[264px] flex-col border-r border-[#243b2d] bg-[#14251c] px-5 py-7 text-white shadow-[12px_0_40px_rgba(18,37,26,.08)] lg:flex">
     <button onClick={() => onNavigate("home")} className="mb-10 flex items-center gap-3 px-2 text-left">
       <span className="grid h-11 w-11 place-items-center rounded-[16px] bg-gradient-to-br from-[#d7f36b] to-[#9bcf8b] text-xl font-black text-[#203b2a] shadow-[0_8px_24px_rgba(180,218,117,.22)]">L</span>
@@ -270,10 +271,10 @@ function Sidebar({ view, account, onNavigate, onAccount }) {
 function MobileNav({ view, account, onNavigate }) {
   const items = [
     ...MAIN_NAV.filter(item => item.id !== "settings"),
-    ...(account?.role === "admin" ? [{ id: "admin", short: "Admin", icon: ShieldCheck }] : []),
+    ...(account?.role === "admin" ? [{ id: "mission365", short: "Mission", icon: Award }, { id: "admin", short: "Admin", icon: ShieldCheck }] : []),
     { id: "settings", short: "More", icon: Bell }
   ];
-  return <nav className={"safe-bottom fixed inset-x-0 bottom-0 z-30 grid border-t border-stone-200 bg-white/95 px-2 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c281f]/95 lg:hidden "+(items.length===6?"grid-cols-6":"grid-cols-5")}>
+  return <nav className={"safe-bottom fixed inset-x-0 bottom-0 z-30 grid border-t border-stone-200 bg-white/95 px-2 pt-2 backdrop-blur-xl dark:border-[#303b31] dark:bg-[#1c281f]/95 lg:hidden "+(items.length>=7?"grid-cols-7":items.length===6?"grid-cols-6":"grid-cols-5")}>
     {items.map(({ id, short, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} className={"flex flex-col items-center gap-1 rounded-xl py-1.5 text-[9px] font-bold " + (view === id ? "text-[#426b4b] dark:text-[#b9d3b0]" : "text-stone-400")}>
       <Icon size={19} strokeWidth={view === id ? 2.4 : 1.7} /><span>{short}</span>
     </button>)}
@@ -1008,6 +1009,11 @@ export default function App() {
   const isApproved = account?.status === "approved";
   const isAdmin = account?.role === "admin";
   const isPremium = isPremiumAccount(account, trialNow);
+
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("water")==="1"&&isAdmin)setView("mission365");
+  },[isAdmin]);
   const trialEnd = account?.trialEndsAt || addDays(localTrialStartedAt, FREE_TRIAL_DAYS);
   const canTrack = isPremium || Boolean(trialEnd && new Date(trialEnd).getTime() > trialNow);
   const trialDaysLeft = isPremium ? 0 : remainingTrialDays(trialEnd, trialNow);
@@ -1498,7 +1504,7 @@ export default function App() {
     <Sidebar view={view} account={account} onNavigate={navigate} onAccount={()=>setAccountOpen(true)} />
     <div className="min-h-screen lg:pl-[264px]">
       <Topbar view={view} account={account} syncStatus={syncStatus} onAccount={()=>setAccountOpen(true)} theme={theme} onTheme={()=>setTheme(current=>current==="dark"?"light":"dark")} onMenu={()=>setMobileMenu(value=>!value)} />
-      {mobileMenu&&<div className="fixed inset-0 z-40 bg-[#101710]/45 lg:hidden" onClick={()=>setMobileMenu(false)}><aside className="h-full w-[min(82vw,290px)] bg-[#14251c] p-5 text-white shadow-2xl" onClick={event=>event.stopPropagation()}><div className="mb-7 flex items-center justify-between"><strong className="text-lg font-extrabold text-white">LifeOS<span className="text-[#d7f36b]">.</span></strong><button onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>{[...MAIN_NAV,...(isAdmin?[{id:"admin",label:"Admin requests",icon:Users}]:[])].map(({id,label,icon:Icon})=><button key={id} onClick={()=>navigate(id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs font-bold text-[#b7c8ba] hover:bg-white/10 hover:text-white"><Icon size={17}/>{label}</button>)}<button onClick={()=>{setMobileMenu(false);setAccountOpen(true);}} className="mt-4 flex w-full items-center gap-3 border-t border-white/10 px-3 pt-4 text-left text-xs font-bold text-white"><UserRound size={17}/> Account / LifeOS ID</button></aside></div>}
+      {mobileMenu&&<div className="fixed inset-0 z-40 bg-[#101710]/45 lg:hidden" onClick={()=>setMobileMenu(false)}><aside className="h-full w-[min(82vw,290px)] bg-[#14251c] p-5 text-white shadow-2xl" onClick={event=>event.stopPropagation()}><div className="mb-7 flex items-center justify-between"><strong className="text-lg font-extrabold text-white">LifeOS<span className="text-[#d7f36b]">.</span></strong><button onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={18}/></button></div>{[...MAIN_NAV.filter(item=>item.id!=="mission365"),...(isAdmin?[{id:"mission365",label:"Mission 365",icon:Award},{id:"admin",label:"Admin requests",icon:Users}]:[])].map(({id,label,icon:Icon})=><button key={id} onClick={()=>navigate(id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-xs font-bold text-[#b7c8ba] hover:bg-white/10 hover:text-white"><Icon size={17}/>{label}</button>)}<button onClick={()=>{setMobileMenu(false);setAccountOpen(true);}} className="mt-4 flex w-full items-center gap-3 border-t border-white/10 px-3 pt-4 text-left text-xs font-bold text-white"><UserRound size={17}/> Account / LifeOS ID</button></aside></div>}
       <main className="mx-auto max-w-[1440px] px-4 pb-28 pt-6 sm:px-7 sm:pt-8 lg:px-10 lg:pb-12">
         {account?.status==="pending"&&<div className="mb-5 flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-2.5"><Clock3 size={15} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300"/><p className="text-[11px] leading-5 text-amber-800 dark:text-amber-200"><strong>ID {account.publicId} is awaiting admin approval.</strong> Your work is saving locally; cloud sync activates after approval.</p></div><button onClick={refreshAccount} className="self-start text-[10px] font-extrabold text-amber-800 underline dark:text-amber-200">Check status</button></div>}
         {!isPremium&&canTrack&&<div className="mb-5 flex flex-col gap-2 rounded-2xl border border-[#d8e5ce] bg-[#f0f6e9] px-4 py-3 dark:border-[#4a6244] dark:bg-[#29392b] sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-2.5"><Sparkles size={15} className="mt-0.5 shrink-0 text-[#5e805c] dark:text-[#bdd3b4]"/><p className="text-[11px] leading-5 text-[#405d42] dark:text-[#d4e2ce]"><strong>{trialDaysLeft} days left in your free 5-day trial.</strong> Your progress stays saved. Premium keeps tracking active and unlocks custom alerts.</p></div><button onClick={()=>setUpgradeOpen(true)} className="self-start text-[10px] font-extrabold text-[#426b4b] underline dark:text-[#c8dfbf]">Explore Premium</button></div>}
@@ -1510,6 +1516,8 @@ export default function App() {
         {view==="today"&&<TodayPage tasks={renderedTasks} habits={renderedHabits} onAddTask={addTask} onToggleTask={toggleTask} onDeleteTask={deleteTask} onAddHabit={addHabit} onToggleHabit={toggleHabit} onDeleteHabit={deleteHabit}/>}
         {view==="notes"&&<NotesPage notes={renderedNotes} onCreate={()=>setNoteModal(true)} onDelete={deleteNote}/>}
         {view==="settings"&&<SettingsPage account={account} theme={theme} onTheme={setTheme} localReminders={localReminders} onLocalReminders={setLocalReminders} onEnablePush={enablePush} onEnableLocalNotifications={enableLocalNotifications} onDisablePush={disablePush} onTestNotifications={testNotifications} pushEnabled={pushEnabled} pushServerConfigured={pushServerConfigured} onSync={syncNow} syncStatus={syncStatus} lastSync={lastSync} onInstall={installApp} onLogout={logout} onRefreshAccount={refreshAccount} onUpdatePreferences={updatePreferences} onExport={exportBackup} onImport={()=>document.getElementById("lifeos-import")?.click()} onClear={clearLocalData} isPremium={isPremium} canTrack={canTrack} trialDaysLeft={trialDaysLeft} onUpgrade={()=>setUpgradeOpen(true)} onSaveReminders={savePremiumReminders}/>}
+        {view==="mission365"&&isAdmin&&<Mission365 />}
+        {view==="mission365"&&!isAdmin&&<EmptyState icon={ShieldCheck} title="Admin access only" detail="Mission 365 is available only to the configured administrator."/>}
         {view==="admin"&&isAdmin&&<AdminPage requests={adminRequests} accounts={adminAccounts} loading={adminLoading} error={adminError} onRefresh={loadAdminRequests} onDecision={decideRequest} onPlanChange={changeAccountPlan}/>}
         {view==="admin"&&!isAdmin&&<EmptyState icon={ShieldCheck} title="Admin access only" detail="This section is available only to the single configured LifeOS administrator."/>}
         <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/70 pt-4 text-[9px] text-stone-400 dark:border-[#303b31]"><span>LifeOS · One day at a time</span><span>{isApproved?"Private cloud account":"Local-first workspace"} · Your data, your pace</span></div>
