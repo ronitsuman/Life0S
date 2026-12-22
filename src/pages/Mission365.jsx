@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { apiRequest } from "../api.js";
 import { Activity, Award, BookOpen, BriefcaseBusiness, CalendarDays, Check, ChevronLeft, ChevronRight, CircleDollarSign, Clock3, Code2, Coffee, Dumbbell, Heart, IndianRupee, LogIn, LogOut, LockKeyhole, Moon, Plus, Sparkles, Target, Trash2, Trophy, Wallet } from "lucide-react";
 
 const KEY = "lifeos-mission365-private-v2";
@@ -57,6 +58,8 @@ function Subhead({icon:Icon,title,eyebrow}) { return <div className="mb-3 flex i
 
 export default function Mission365() {
   const [data,setData]=useState(readData);
+  const [syncReady,setSyncReady]=useState(false);
+  const [syncStatus,setSyncStatus]=useState("local");
   const [selected,setSelected]=useState(todayKey);
   const [tab,setTab]=useState("today");
   const [reportPeriod,setReportPeriod]=useState("weekly");
@@ -71,6 +74,41 @@ export default function Mission365() {
   const [expandedHabit,setExpandedHabit]=useState("learn");
 
   useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){console.error("Mission 365 local save failed",e);}},[data]);
+  // Load the signed-in user's cloud workspace once. Merge by the workspace timestamp;
+  // never clear local data when the account is unavailable or the network is offline.
+  useEffect(()=>{
+    let active=true;
+    (async()=>{
+      try{
+        const result=await apiRequest("/api/workspace/");
+        if(!active)return;
+        const remote=result?.data?.mission365;
+        const local=readData();
+        const localTime=Number(local.updatedAt)||0;
+        const remoteTime=Number(remote?.updatedAt)||0;
+        const chosen=remote&&remoteTime>localTime?remote:local;
+        if(remote||localTime){setData(chosen);setSyncStatus("synced");}
+        setSyncReady(true);
+      }catch(error){
+        if(!active)return;
+        setSyncStatus(error?.status===401||error?.status===403?"local":"offline");
+        setSyncReady(true);
+      }
+    })();
+    return ()=>{active=false;};
+  },[]);
+  // Debounced cloud persistence. Local storage remains the immediate offline fallback.
+  useEffect(()=>{
+    if(!syncReady)return;
+    const timer=window.setTimeout(async()=>{
+      try{
+        const payload={...data,updatedAt:Date.now()};
+        const result=await apiRequest("/api/workspace/sync",{method:"POST",body:{data:{mission365:payload}}});
+        if(result?.data?.mission365){setSyncStatus("synced");}
+      }catch(error){setSyncStatus(error?.status===402?"premium":error?.status===401||error?.status===403?"local":"offline");}
+    },900);
+    return ()=>window.clearTimeout(timer);
+  },[data,syncReady]);
   useEffect(()=>{setNote(data.notes?.[selected]||"");},[selected,data.notes]);
   useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("water")==="1"){setWaterPrompt({time:params.get("waterTime")||"Office reminder"});params.delete("water");params.delete("waterTime");const query=params.toString();window.history.replaceState({}, "", window.location.pathname+(query?"?"+query:"")+window.location.hash);}},[]);
   useEffect(()=>{
@@ -176,6 +214,6 @@ export default function Mission365() {
     {tab==="skills"&&<div className="space-y-3"><Panel><Subhead icon={Award} eyebrow="Proof-based progress" title="Skill tree"/><p className="mb-3 text-xs text-stone-500">Increase a level only when you can demonstrate it with a task or project.</p>{Object.entries(data.skills||{}).map(([name,level])=><div key={name} className="mb-3 rounded-xl bg-stone-50 p-3 dark:bg-[#17221a]"><div className="flex items-center justify-between"><strong className="text-xs">{name}</strong><select value={level} onChange={e=>{const next=Number(e.target.value);setData(p=>p.skills[name]===next?p:{...p,skills:{...p.skills,[name]:next},skillHistory:[...(p.skillHistory||[]),{id:Date.now(),date:todayKey(),skill:name,from:p.skills[name]||0,to:next}]});}} className="rounded-lg border border-stone-200 bg-white px-2 py-1 text-[10px] dark:border-[#39483b] dark:bg-[#26352a]"><option value="0">Not started</option><option value="1">Beginner</option><option value="2">Working</option><option value="3">Independent</option><option value="4">Strong</option></select></div><div className="mt-2 flex gap-1">{[1,2,3,4].map(n=><div key={n} className={"h-2 flex-1 rounded-full "+(level>=n?"bg-emerald-500":"bg-stone-200 dark:bg-stone-700")}/>)}</div></div>)}</Panel><Panel><Subhead icon={Trophy} eyebrow="Achievement wall" title="Real wins recorded"/><div className="flex gap-2"><input value={winText} onChange={e=>setWinText(e.target.value)} placeholder="Add one real achievement" className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs dark:border-[#39483b] dark:bg-[#17221a]"/><button onClick={addWin} className="rounded-xl bg-[#315f40] px-3 text-white"><Plus size={15}/></button></div>{(data.wins||[]).slice(0,15).map(w=><div key={w.id} className="mt-3 flex gap-2 border-b border-stone-100 pb-2 text-xs dark:border-[#303b31]"><Trophy size={14} className="shrink-0 text-amber-500"/><span className="min-w-0 flex-1">{w.text}<small className="block text-[9px] text-stone-400">{w.date}</small></span></div>)}</Panel></div>}
 
     {waterPrompt&&<div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/55 p-3 sm:items-center"><div role="dialog" aria-modal="true" aria-labelledby="water-prompt-title" className="w-full max-w-sm rounded-[26px] bg-white p-5 shadow-2xl dark:bg-[#1d2a20]"><div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-sky-100 text-3xl dark:bg-sky-950/50">💧</div><p className="text-center text-[10px] font-black uppercase tracking-widest text-sky-700 dark:text-sky-300">Office hydration · {waterPrompt.time}</p><h2 id="water-prompt-title" className="mt-2 text-center text-xl font-black text-stone-900 dark:text-white">Paani piya?</h2><p className="mt-1 text-center text-xs text-stone-500">Choose the amount you actually drank. You can also snooze or skip.</p><div className="mt-4 grid grid-cols-3 gap-2">{[150,250,500].map(ml=><button key={ml} onClick={()=>logWater(ml)} className="rounded-xl bg-sky-600 py-3 text-sm font-black text-white">{ml} ml</button>)}</div><div className="mt-3 flex gap-2"><button onClick={snoozeWater} className="flex-1 rounded-xl border border-stone-200 py-3 text-xs font-bold dark:border-[#39483b]">Snooze 10 min</button><button onClick={skipWater} className="flex-1 rounded-xl border border-stone-200 py-3 text-xs font-bold dark:border-[#39483b]">Skip</button></div></div></div>}
-    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[9px] text-stone-400"><span>Private admin tracker · Saved in this browser / device</span><span>Day 365: 21 Dec 2027 · Final review: 22 Dec 2027</span></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[9px] text-stone-400"><span>Private tracker · {syncStatus==="synced"?"MongoDB synced":syncStatus==="offline"?"Offline · saved on this device":syncStatus==="premium"?"Cloud sync requires active tracking access":"Saved on this device"}</span><span>Day 365: 21 Dec 2027 · Final review: 22 Dec 2027</span></div>
   </div>;
 }

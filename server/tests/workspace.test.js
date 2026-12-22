@@ -17,3 +17,15 @@ test("merges daily check-ins for the same challenge",()=>{
  const result=mergeWorkspace({challenge:{startedAt:"2026-12-01",checkedDays:["2026-12-01"],updatedAt:10}},{challenge:{startedAt:"2026-12-01",checkedDays:["2026-12-02"],updatedAt:20}});
  assert.deepEqual(result.challenge.checkedDays.sort(),["2026-12-01","2026-12-02"]);
 });
+test("persists Mission 365 payload and keeps the newest device snapshot",()=>{
+ const older={updatedAt:100,days:{"2026-12-22":{learn:true}},skills:{Python:1}};
+ const newer={updatedAt:200,days:{"2026-12-22":{learn:true,code:true}},skills:{Python:2}};
+ const saved=sanitizeWorkspace({mission365:newer});
+ assert.equal(saved.mission365.updatedAt,200);
+ assert.equal(mergeWorkspace({mission365:older},{mission365:newer}).mission365.skills.Python,2);
+ assert.equal(mergeWorkspace({mission365:newer},{mission365:older}).mission365.skills.Python,2);
+});
+test("rejects oversized Mission 365 snapshots",()=>{
+ const saved=sanitizeWorkspace({mission365:{updatedAt:1,payload:"x".repeat(300001)}});
+ assert.equal(saved.mission365,null);
+});
