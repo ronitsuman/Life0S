@@ -122,7 +122,7 @@ export default function Mission365() {
     return ()=>window.clearTimeout(timer);
   },[data,syncReady]);
   useEffect(()=>{setNote(data.notes?.[selected]||"");},[selected,data.notes]);
-  useEffect(()=>{if(tab==="daily-roadmap")setData(p=>p.dailyRoadmap?.[date]?.initializedAt?p:{...p,dailyRoadmap:{...(p.dailyRoadmap||{}),[date]:{initializedAt:Date.now(),steps:p.dailyRoadmap?.[date]?.steps||{}}}});},[tab,date]);
+  useEffect(()=>{const roadmapDate=selected<START?START:selected>LAST?LAST:selected;if(tab==="daily-roadmap")setData(p=>p.dailyRoadmap?.[roadmapDate]?.initializedAt?p:{...p,dailyRoadmap:{...(p.dailyRoadmap||{}),[roadmapDate]:{initializedAt:Date.now(),steps:p.dailyRoadmap?.[roadmapDate]?.steps||{}}}});},[tab,selected]);
   useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("water")==="1"){setWaterPrompt({time:params.get("waterTime")||"Office reminder"});params.delete("water");params.delete("waterTime");const query=params.toString();window.history.replaceState({}, "", window.location.pathname+(query?"?"+query:"")+window.location.hash);}},[]);
   useEffect(()=>{
     const check=()=>{
