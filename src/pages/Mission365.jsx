@@ -134,7 +134,7 @@ export default function Mission365() {
   const plan=planFor(date);
   const record=data.days?.[date]||{};
   const officeRecord=data.office?.[date]||{};
-  const checked=HABITS.filter(h=>record[h.id]).length;
+  const checked=HABITS.filter(h=>record[h.id]===true).length;
   const dayExpense=(data.expenses?.[date]||[]).reduce((s,x)=>s+Number(x.amount||0),0);
   const waterEntries=data.water?.[date]||[];
   const waterTotal=waterEntries.reduce((s,x)=>s+Number(x.ml||0),0);
@@ -153,7 +153,7 @@ export default function Mission365() {
   })();
   const reportKeys=(()=>{const keys=[];for(let k=reportStart;k<=reportEnd;k=shiftDate(k,1))if(k>=START&&k<=LAST)keys.push(k);return keys;})();
   const reportDays=reportKeys.map(k=>({date:k,record:data.days?.[k]||{},expenses:data.expenses?.[k]||[],water:data.water?.[k]||[],note:data.notes?.[k]||"",wins:(data.wins||[]).filter(w=>w.date===k)}));
-  const reportHabitDone=reportDays.reduce((sum,d)=>sum+HABITS.filter(h=>d.record[h.id]).length,0);
+  const reportHabitDone=reportDays.reduce((sum,d)=>sum+HABITS.filter(h=>d.record[h.id]===true).length,0);
   const reportHabitPossible=reportDays.length*HABITS.length;
   const reportFailed=reportDays.reduce((sum,d)=>sum+HABITS.filter(h=>d.record[h.id]==="failed").length,0);
   const reportPending=Math.max(0,reportHabitPossible-reportHabitDone-reportFailed);
